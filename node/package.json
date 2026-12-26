@@ -1,0 +1,14 @@
+{
+  "name": "taphome-mcp",
+  "version": "0.2.0",
+  "description": "Read-only MCP server for a TapHome smart home Core",
+  "type": "module",
+  "private": true,
+  "license": "SEE LICENSE IN ../README.md",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "setup": "node setup.mjs",
+    "test": "node test.mjs",
+    "mcpb": "node build-mcpb.mjs"
+  }
+}

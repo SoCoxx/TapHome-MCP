@@ -1,0 +1,38 @@
+{
+  "manifest_version": "0.3",
+  "name": "taphome-mcp",
+  "display_name": "TapHome (read-only)",
+  "version": "0.0.0",
+  "description": "Ask Claude about your TapHome smart home: current values, why something switched, what a smart rule does, and value history.",
+  "long_description": "Lets Claude look into your TapHome Core over your home network. It can only read: it has no tool that switches a device or changes the configuration.\n\nYou need:\n- this computer in the same network as the Core\n- a **local Core user with admin rights**: a user created in the TapHome app who doesn't sign in with a TapHome cloud account\n- the **TapHome Windows app** from the Microsoft Store on this computer. The extension reads a constant from it that the login needs. On a Mac, see the documentation.\n\nWhat a tool returns (device names, values, logs, rule scripts) goes to Claude. The password stays in the secure storage of Claude Desktop.\n\nUnofficial, personal proof of concept. Not affiliated with or endorsed by TapHome.",
+  "author": { "name": "Tomas Strigner", "url": "https://github.com/SoCoxx" },
+  "repository": { "type": "git", "url": "https://github.com/SoCoxx/TapHome-MCP.git" },
+  "documentation": "https://github.com/SoCoxx/TapHome-MCP#readme",
+  "support": "https://github.com/SoCoxx/TapHome-MCP/issues",
+  "icon": "icon.png",
+  "license": "MIT, except the protocol schema (see README)",
+  "keywords": ["taphome", "smart home", "home automation"],
+  "server": {
+    "type": "node",
+    "entry_point": "node/server.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/node/server.mjs"],
+      "env": {
+        "TAPHOME_EXTENSION": "1",
+        "TAPHOME_HOST": "${user_config.host}",
+        "TAPHOME_USERNAME": "${user_config.username}",
+        "TAPHOME_PASSWORD": "${user_config.password}",
+        "TAPHOME_APP_DLL": "${user_config.app_dll}"
+      }
+    }
+  },
+  "tools": [],
+  "user_config": {
+    "host": { "type": "string", "title": "IP address of the Core", "description": "For example 192.168.1.50. The TapHome app shows it in the Core's network settings.", "required": true },
+    "username": { "type": "string", "title": "User name", "description": "A local Core user with admin rights, not a TapHome cloud account.", "required": true },
+    "password": { "type": "string", "title": "Password", "description": "The password of this local user.", "required": true, "sensitive": true },
+    "app_dll": { "type": "file", "title": "TapHome.Core.Lib.Common.dll (Mac only)", "description": "Leave this empty on Windows with the TapHome app installed. Otherwise choose a copy of this file from a Windows installation.", "required": false }
+  },
+  "compatibility": { "claude_desktop": ">=1.0.0", "platforms": ["win32", "darwin"], "runtimes": { "node": ">=20.0.0" } }
+}

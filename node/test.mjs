@@ -71,11 +71,15 @@ assert((await call('read_docs', { topic: '../../../../config' })).isError);
 assert.match(text(await call('read_docs', { topic: 'core-engine', section: 'default priorities' })), /PushButton/);
 
 // before the setup the server still starts, and a call says what to do
-const lone = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, TAPHOME_CONFIG: 'no-such-file.json' } });
-lone.stdin.end(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'find', arguments: { queries: ['a'] } } })}\n`);
-let out = '';
-for await (const c of lone.stdout) out += c;
-assert.match(JSON.parse(out).result.content[0].text, /node setup\.mjs/);
+async function firstCall(env) {
+  const p = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, ...env } });
+  p.stdin.end(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'find', arguments: { queries: ['a'] } } })}\n`);
+  let out = '';
+  for await (const c of p.stdout) out += c;
+  return JSON.parse(out).result.content[0].text;
+}
+assert.match(await firstCall({ TAPHOME_CONFIG: 'no-such-file.json' }), /node setup\.mjs/);
+assert.match(await firstCall({ TAPHOME_EXTENSION: '1', TAPHOME_HOST: '192.0.2.1', TAPHOME_USERNAME: 'x', TAPHOME_PASSWORD: '' }), /Settings > Extensions/);
 console.log('offline tests: ok');
 
 if (process.argv.includes('--live')) {

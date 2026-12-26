@@ -11,14 +11,23 @@ Example questions:
 - Which rules control the blinds in the living room, and is any of them blocked right now?
 - What was the outdoor temperature over the past week?
 
-## Setup
+## What you need
 
-You need:
-- **Node.js 20 or newer** ([download](https://nodejs.org)). There is nothing else to install, and no programming is involved: Node.js only runs the server.
 - **A TapHome Core in your network** and a **local Core user with admin rights**, that is, a user created in the TapHome app who doesn't sign in with a TapHome cloud account.
-- **The TapHome Windows app** from the Microsoft Store, on the computer where you run the setup. The setup reads a constant from it that the login needs (see [below](#macos-and-linux) for other systems).
+- **The TapHome Windows app** from the Microsoft Store on the same computer. The server reads a constant from it that the login needs (see [below](#macos-and-linux) for other systems).
 
-Then:
+## Setup in Claude Desktop
+
+Nothing else has to be installed, not even Node.js.
+
+1. Get `taphome-mcp-<version>.mcpb`: download it from the [latest release](https://github.com/SoCoxx/TapHome-MCP/releases/latest), or build it yourself (see [Development](#development)).
+2. Double-click the file, or drag it onto Settings → Extensions in Claude Desktop, and confirm the installation.
+3. Fill in the Core's IP address, the user name and the password, and turn the extension on.
+4. Ask about your home in a new conversation. The first answer takes a few seconds longer, because the login is checked then.
+
+## Setup in Claude Code
+
+This needs **Node.js 20 or newer** ([download](https://nodejs.org)). Node.js only runs the server, no programming is involved.
 ```
 git clone https://github.com/SoCoxx/TapHome-MCP
 cd TapHome-MCP/node
@@ -26,13 +35,13 @@ node setup.mjs
 ```
 Without git, use *Code → Download ZIP* on GitHub.
 
-The setup asks for the Core's IP address, the user name and the password, checks them with one login, and offers to add the server to Claude Code. For Claude Desktop it prints the lines to paste into Settings → Developer → Edit Config. Then start a new conversation and ask.
+The setup asks for the Core's IP address, the user name and the password, checks them with one login, and offers to add the server to Claude Code. Then start a new conversation and ask.
 
 Run `node setup.mjs` there again to change an answer. `node test.mjs --live` calls every tool on your Core and prints only sizes.
 
 ### macOS and Linux
 
-Copy `TapHome.Core.Lib.Common.dll` from a Windows installation of the TapHome app (folder `TapHome.Client.Desktop.Avalonia` of the package) and pass it once: `node setup.mjs <path to the dll>`. This has not been tried yet.
+Copy `TapHome.Core.Lib.Common.dll` from a Windows installation of the TapHome app (folder `TapHome.Client.Desktop.Avalonia` of the package) to your computer. In Claude Desktop, choose the file in the extension's settings; for Claude Code, run `node setup.mjs <path to the dll>`. This has not been tried yet.
 
 ## How it works
 
@@ -54,15 +63,15 @@ The server contains no AI and needs no API key. The model runs in the Claude cli
 ## Privacy and safety
 
 - **What leaves your home:** everything a tool returns (device names, values, logs, rule scripts) goes to the Claude model.
-- **Credentials:** they are stored unencrypted in `node/config.json`, which git ignores. The tools never return them. Passwords and tokens written inside rule scripts are masked by pattern, which can miss an unusual form.
-- **Who sees what:** the server reads with the Core user from `config.json`, so everybody who can start it sees everything that user sees.
+- **Credentials:** Claude Desktop keeps the password in its secure storage, and the extension never writes it to disk. The setup for Claude Code stores it unencrypted in `node/config.json`, which git ignores. The tools never return it. Passwords and tokens written inside rule scripts are masked by pattern, which can miss an unusual form.
+- **Who sees what:** the server reads with the Core user you entered, so everybody who can start it sees everything that user sees.
 - **Claude's other tools are not restricted.** Claude Code with a terminal can run any program on your computer. Only this server is read-only.
 
 ## Known limits
 
 - A device's log holds about its last 40 entries. The Core keeps raw values about 5 hours, hourly averages about 8 days, and daily and monthly averages 1 year.
 - After a Core update, replies can carry an `UNTESTED Core` warning until this repository is updated. `node probe/version.mjs` in the `node` folder shows whether the client still fits your Core.
-- Tested with Claude Code on Windows. Claude Desktop and other MCP clients should work but have not been tried.
+- Tested with Claude Desktop and Claude Code on Windows. macOS, Linux and other MCP clients have not been tried.
 
 ## Development
 
@@ -75,8 +84,11 @@ The parts that don't depend on a programming language are kept apart from the co
 | `shared/docs/` | the reference notes behind `read_docs` |
 | `shared/schema/` | the protocol of the Core: message classes, field numbers, enums |
 | `node/` | the server in Node.js, the only implementation so far: `server.mjs` speaks MCP, `tools.mjs` runs the tools, `probe/` is the client for the Core |
+| `desktop/` | manifest and icon of the Claude Desktop extension |
 
 `shared/docs/`, `shared/schema/` and `node/probe/` are unchanged copies from TapHome-Core-WS: change them there, then run `node sync.mjs` in `node/` (`--check` only compares). `node test.mjs` runs the tests that need no Core.
+
+`node build-mcpb.mjs` in `node/` builds the extension into `dist/`. It takes the version from `node/package.json`; raise it before a release.
 
 ## License
 

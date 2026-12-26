@@ -1,15 +1,15 @@
 // The tools the MCP server offers. All of them only read. Each live tool runs one of the read-only command-line tools
 // in probe/ (a fixed list, no shell), so the server itself holds no connection to the Core and no
 // credentials reach the client. There is no tool that sends an arbitrary request, on purpose.
-import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
+import { APP_DLL, WHERE, loadSettings, probeEnv } from './settings.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHARED = join(HERE, '..', 'shared'); // what doesn't depend on the programming language
 const DOCS = join(SHARED, 'docs');
-const CONFIG = resolve(HERE, process.env.TAPHOME_CONFIG || 'config.json'); // as probe/config.mjs finds it
 const TIMEOUT = 60000;    // ms per tool run
 const MAX_TEXT = 60000;   // characters per reply; clients refuse or cut much longer ones
 const DOC_WHOLE = 16000;  // a longer document is answered with its outline, and read by section
@@ -30,34 +30,56 @@ export function redact(text, secrets = []) {
     .replace(/(:\/\/[^\s/:@"']*:)[^\s/@"']+@/g, `$1${MASK}@`)
     .replace(/((?:token|passw(?:or)?d|pwd|passphrase|heslo|secret|api[_-]?key)["']?\s*(?::=|[:=])\s*["']?)[^\s"'&,;)]+/gi, `$1${MASK}`);
 }
-function configSecrets() {
-  try {
-    const c = JSON.parse(readFileSync(CONFIG, 'utf8'));
-    return [c.password, c.passwordSalt, c.cloud?.password];
-  } catch { return []; }
-}
 
 // ---------- running a probe tool ----------
-// One at a time: they share the stored session file, and the Core should not get a burst of sessions.
+// In a worker thread, not a new process: inside Claude Desktop the server runs in the Node.js built into that app, which
+// can't be started a second time. A tool's process.exit() ends only its thread.
+function runTool(tool, args) {
+  return new Promise((resolve) => {
+    const w = new Worker(join(HERE, 'probe', `${tool}.mjs`), { argv: args, env: probeEnv(), stdout: true, stderr: true });
+    const all = async (stream) => { let t = ''; stream.setEncoding('utf8'); for await (const c of stream) t += c; return t; };
+    const out = all(w.stdout), err = all(w.stderr);
+    let thrown = null, late = false;
+    const timer = setTimeout(() => { late = true; w.terminate(); }, TIMEOUT);
+    w.on('error', (e) => { thrown = e; });
+    w.on('exit', async (code) => {
+      clearTimeout(timer);
+      const stderr = await err;
+      if (late) resolve({ ok: false, text: `the Core did not answer within ${TIMEOUT / 1000} s` });
+      else if (thrown) resolve({ ok: false, text: thrown.message });
+      else if (code) resolve({ ok: false, text: stderr || `${tool} failed (exit code ${code})` });
+      else resolve({ ok: true, text: [(await out).trim(), stderr.trim()].filter(Boolean).join('\n\n') });
+    });
+  });
+}
+
+// After a refused login nothing more is tried with the same settings: repeated failures could lock the user.
+let refused = null;
+async function run(tool, args) {
+  const { settings, problem } = loadSettings();
+  if (problem) return fail(problem);
+  const key = JSON.stringify([settings.host, settings.username, settings.password]);
+  const refusal = () => fail(`The Core refused the login. The user has to check the user name and the password in ${WHERE}. It must be a local Core user with admin rights, not a TapHome cloud account.`);
+  if (refused === key) return refusal();
+  const secrets = [settings.password, settings.passwordSalt, settings.cloud?.password];
+  const answer = (r) => {
+    if (!r.ok && /login failed/i.test(r.text)) { refused = key; return refusal(); }
+    if (!r.ok && /E(TIMEDOUT|HOSTUNREACH|NETUNREACH|CONNREFUSED|NOTFOUND)/.test(r.text)) return fail(`The Core does not answer at ${settings.host}. The address is set in ${WHERE}. This computer has to be in the same network as the Core. (${redact(r.text, secrets).trim()})`);
+    const text = redact(r.text, secrets).trim();
+    return r.ok ? reply(text) : fail(text);
+  };
+  if (!settings.passwordSalt) { // the first call: read the salt from the TapHome app and check the login
+    const r = await runTool('auth', APP_DLL ? [APP_DLL] : []);
+    if (!r.ok && /TapHome app not found|^no TapHome\.Core/.test(r.text)) return fail(`The TapHome Windows app was not found on this computer. The server reads a constant from it that the login needs. The user has to install "TapHome" from the Microsoft Store, or give the path of a copied TapHome.Core.Lib.Common.dll in ${WHERE}.`);
+    if (!r.ok) return answer(r);
+  }
+  return answer(await runTool(tool, args));
+}
+// One at a time: the tools share the stored session file, and the Core should not get a burst of sessions.
 let queue = Promise.resolve();
 function probe(tool, args) {
-  // checked at each call, so that the client shows what to do instead of a server that doesn't start
-  if (!existsSync(CONFIG)) return fail(`The server is not set up yet: the user has to run "node setup.mjs" in ${HERE}`);
-  const run = () => new Promise((resolve) => {
-    const env = { ...process.env };
-    for (const k of ['OFFLINE', 'UNTESTED_OK', 'FRAMES']) delete env[k]; // always live, never an override
-    execFile(process.execPath, [join(HERE, 'probe', `${tool}.mjs`), ...args],
-      { cwd: HERE, env, timeout: TIMEOUT, maxBuffer: 32 << 20, windowsHide: true },
-      (err, stdout, stderr) => {
-        const clean = (t) => redact(t, configSecrets()).trim();
-        if (!err) return resolve(reply([clean(stdout), clean(stderr)].filter(Boolean).join('\n\n')));
-        if (err.killed) return resolve(fail(`the Core did not answer within ${TIMEOUT / 1000} s`));
-        const thrown = /^(?:\w*Error|AggregateError)[^:\n]*: (.+)$/m.exec(stderr); // uncaught: the message without the stack
-        resolve(fail(clean(thrown ? thrown[1] : stderr) || `${tool} failed (exit code ${err.code})`));
-      });
-  });
-  const p = queue.then(run);
-  queue = p;
+  const p = queue.then(() => run(tool, args));
+  queue = p.catch(() => {});
   return p;
 }
 const reply = (text) => ({ content: [{ type: 'text', text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n… (cut at ${MAX_TEXT} characters, ask for less)` : text }] });

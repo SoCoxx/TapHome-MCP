@@ -2,4 +2,5 @@ config.json
 .session.json
 device-id.txt
 out/
+dist/
 node_modules/

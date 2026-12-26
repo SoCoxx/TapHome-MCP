@@ -2,10 +2,12 @@
 // it and talks to it over stdin/stdout: one JSON-RPC message per line. Nothing else may be printed to stdout.
 //
 // Usage: node server.mjs     (normally started by the client, see the README)
+import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { TOOLS, TOOL_LIST, INSTRUCTIONS, checkArgs, fail } from './tools.mjs';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2024-11-05']; // newest first; any other request gets the newest
+const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
 const send = (m) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
 const error = (id, code, message) => send({ id, error: { code, message } });
 
@@ -19,7 +21,7 @@ async function handle(m) {
       return send({ id: m.id, result: {
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'taphome-core', title: 'TapHome Core (read-only)', version: '0.1.0' },
+        serverInfo: { name: 'taphome-core', title: 'TapHome Core (read-only)', version },
         instructions: INSTRUCTIONS,
       } });
     }
