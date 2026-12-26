@@ -43,7 +43,7 @@ for (const [n, a, ok] of [
   ['explain_device', { device: '12', log_lines: 5 }, true], ['explain_device', { device: '12', log_lines: 0 }, false], ['explain_device', { device: ' -x' }, false],
   ['history', { device: '12', value_type: 'RealTemperature', hours: 24, resolution: '1h' }, true],
   ['history', { device: '12', value_type: '--cloud' }, false], ['history', { device: '12', resolution: '2h' }, false], ['history', { device: '12', hours: '5' }, false],
-  ['read_docs', {}, true], ['read_docs', [], false],
+  ['read_docs', {}, true], ['read_docs', [], false], ['find_problems', {}, true], ['find_problems', { hours: 0 }, false], ['device_setup', { device: '--no-runs' }, false],
   ['control_devices', { actions: [{ device: '12', value: -5 }], reason: 'x' }, true], ['control_devices', { actions: [{ device: '12' }], reason: 'x' }, false],
   ['control_devices', { actions: [], reason: 'x' }, false], ['control_devices', { actions: [{ device: '12', value: '1' }], reason: 'x' }, false],
   ['control_devices', { actions: [{ device: '12', value: 1, x: 1 }], reason: 'x' }, false], ['control_devices', { actions: [{ device: '12', value: 1 }] }, false],
@@ -160,7 +160,7 @@ p.stdin.write('not json\n');
 assert.deepEqual((await rpc('ping')).result, {});
 assert.equal(lastError.code, -32700);
 const { tools } = (await rpc('tools/list')).result;
-assert.deepEqual(tools.map((t) => t.name), ['find', 'explain_device', 'get_rule', 'history', 'read_docs']); // changes are off
+assert.deepEqual(tools.map((t) => t.name), ['find', 'explain_device', 'device_setup', 'find_problems', 'get_rule', 'history', 'read_docs']); // changes are off
 assert.match(init.result.instructions, /only reads/);
 assert.equal((await rpc('tools/call', { name: 'control_devices', arguments: {} })).error.code, -32602);
 assert(tools.every((t) => t.annotations.readOnlyHint && t.inputSchema.additionalProperties === false));
@@ -202,6 +202,8 @@ if (process.argv.includes('--live')) {
   const found = text(await show('find', { queries: ['1', 'a'], include_rules: true }, 'find'));
   const dev = /^\s+(\d+)\s{2}\S/m.exec(found)[1], rule = /^\s+rule #(\d+)/m.exec(found)[1];
   assert(!(await show('explain_device', { device: dev }, 'explain_device')).isError);
+  assert(!(await show('device_setup', { device: dev }, 'device_setup')).isError);
+  assert(!(await show('find_problems', {}, 'find_problems')).isError);
   assert(!(await show('get_rule', { rule }, 'get_rule')).isError);
   assert(!(await show('history', { device: dev, hours: 24 }, 'history')).isError);
   const both = await Promise.all([call('find', { queries: [dev] }), call('find', { queries: [dev] })]); // queued, not mixed up

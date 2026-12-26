@@ -73,6 +73,62 @@
     }
   },
   {
+    "name": "device_setup",
+    "title": "Show a device's setup",
+    "description": "How a device or module is set up: its interface and module, settings, scripts with the variable values of their last run (and the exception, if one ended it), service attributes with live values, errors, and for a module the devices on it and its Modbus registers. Use it when a device shows a wrong value, NaN or an error, or to explain a script. For why something switched, use explain_device. Passwords and user names of a device are not returned.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The device: its id, or words from its name. If several match, the reply lists them with their ids."
+        },
+        "brief": {
+          "type": "boolean",
+          "description": "Leave out the last runs of the scripts, for a device with many."
+        }
+      },
+      "required": [
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Show a device's setup",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "find_problems",
+    "title": "Find problems in the house",
+    "description": "What is wrong right now: devices with errors, devices without a value, smart rules with errors, failed communication of Packet Parser and Modbus modules. It also lists devices switched by hand that a rule would control otherwise. Some findings are normal, such as an unused sensor input, so judge them before you report. Use device_setup or get_rule for the details of one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "hours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 720,
+          "description": "How far back Modbus failures are listed. Default 24."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Find problems in the house",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
     "name": "get_rule",
     "title": "Show a smart rule",
     "description": "Everything about one smart rule: summary, full script or formula, its condition, live status on each device it writes and the other rules competing there, current values of what it reads, its errors and, for script rules, the variable values of the last run.",

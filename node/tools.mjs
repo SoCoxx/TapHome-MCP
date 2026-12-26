@@ -73,6 +73,8 @@ function readDocs({ topic, section }) {
 const RUN = {
   find: (a) => live('find', [...a.queries, ...(a.include_rules ? ['--rules'] : [])]),
   explain_device: (a) => live('why', [a.device, ...(a.log_lines ? ['--log', String(a.log_lines)] : []), ...(a.brief ? ['--brief'] : [])]),
+  device_setup: (a) => live('device', [a.device, ...(a.brief ? ['--no-runs'] : [])]),
+  find_problems: (a) => live('problems', a.hours ? [String(a.hours)] : []),
   get_rule: (a) => live('rule', [a.rule, ...(a.definition ? ['--definition'] : [])]),
   history: (a) => live('history', [a.device, ...(a.value_type ? [a.value_type] : []), ...(a.hours ? ['--hours', String(a.hours)] : []),
     ...(a.resolution ? ['--agg', a.resolution] : []), ...(a.function ? ['--fn', a.function] : [])]),

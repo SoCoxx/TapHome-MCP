@@ -10,6 +10,8 @@ Example questions:
 - Why was the garage light on last night?
 - Which rules control the blinds in the living room, and is any of them blocked right now?
 - What was the outdoor temperature over the past week?
+- Is anything broken at the moment?
+- Why does the heat meter show no value, and what does its script do?
 - Turn off all lights on the ground floor. *(with changes allowed)*
 - The bathroom fan should run 10 minutes longer after the light goes off. *(with changes allowed)*
 
@@ -74,6 +76,8 @@ The server contains no AI and needs no API key. The model runs in the Claude cli
 |---|---|
 | `find` | devices, rules, zones and categories by name, with live values |
 | `explain_device` | why a device did or didn't change: log, rules, blocking conditions |
+| `device_setup` | how a device or module is set up: settings, scripts and their last run, service attributes, errors, Modbus registers |
+| `find_problems` | devices and rules with errors, devices without a value, failed communication |
 | `get_rule` | one smart rule: script, condition, status, errors, last run |
 | `history` | recorded values with a summary (from the Core only, not the TapHome cloud) |
 | `read_docs` | notes on rule types, priorities, error codes, interfaces and more, by topic and section |
@@ -84,7 +88,7 @@ The server contains no AI and needs no API key. The model runs in the Claude cli
 ## Privacy and safety
 
 - **What leaves your home:** everything a tool returns (device names, values, logs, rule scripts) goes to the Claude model.
-- **Credentials:** Claude Desktop keeps the password in its secure storage, and the extension never writes it to disk. The setup for Claude Code stores it unencrypted in `node/config.json`, which git ignores. The tools never return it. Passwords and tokens written inside rule scripts are masked by pattern, which can miss an unusual form.
+- **Credentials:** Claude Desktop keeps the password in its secure storage, and the extension never writes it to disk. The setup for Claude Code stores it unencrypted in `node/config.json`, which git ignores. The tools never return it, nor the logins stored in the settings of cameras and modules. Passwords and tokens written inside scripts are masked by pattern, which can miss an unusual form.
 - **Stored on this computer:** the devices you always allow (`allowed-devices.json`) and the rule changes for undo (`changes/`, with the full rules, so with any password written in them). Claude Desktop: folder `TapHome-MCP` in `%APPDATA%` (Mac: `~/Library/Application Support`); Claude Code: the `node` folder.
 - **Who sees what:** the server works with the Core user you entered, so everybody who can start it sees everything that user sees.
 - **Claude's other tools are not restricted.** Claude Code with a terminal can run any program on your computer, so it could also get around the approval. The approval is a guard against mistakes and against instructions hidden in the house's data, not against a program that runs under your account.
