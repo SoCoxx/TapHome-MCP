@@ -9,6 +9,7 @@ import { connect } from 'node:net';
 import { createInterface } from 'node:readline';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hostProblem } from './settings.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FILE = join(HERE, 'config.json');
@@ -50,6 +51,8 @@ a user created in the TapHome app who doesn't sign in with a TapHome cloud accou
 let host;
 for (;;) {
   host = await ask('IP address of the Core', { fallback: old.host });
+  const wrong = hostProblem(host);
+  if (wrong) { console.log(wrong); continue; }
   if (await reachable(host)) break;
   console.log(`Nothing answers at ${host}. Is it the Core's address, and is this computer in the same network?`);
 }
@@ -81,6 +84,6 @@ if (run('claude --version') && !/^n/i.test(await ask('\nAdd it to Claude Code on
 console.log(`
 ${added ? 'Done. Open a new Claude Code session and ask about your home.' : `The Core connection works. To add the server to Claude Code, run:\n  ${command}`}
 
-For Claude Desktop: Settings > Developer > Edit Config, add this, and restart the app:
+For Claude Desktop: Settings > Desktop app > Extensions > Local MCP servers > Edit config, add this, and restart the app:
   ${JSON.stringify({ mcpServers: { taphome: { command: 'node', args: [SERVER] } } })}`);
 process.exit(0);

@@ -59,6 +59,12 @@ const s = sections('# T\nintro\n## A\na\n### A1\na1\n```\n## not a heading\n```\
 assert.deepEqual(s.heads.map((h) => h.title), ['A', 'A1', 'B']);
 assert(s.heads[0].text.includes('a1') && !s.heads[0].text.includes('## B') && s.intro === '# T\nintro');
 
+// ---------- the Core's address ----------
+const { hostProblem } = await import('./settings.mjs');
+for (const ok of ['192.168.1.50', '10.0.0.1', 'taphome', 'taphome-core.local']) assert.equal(hostProblem(ok), null, ok);
+for (const bad of ['192.168.1000.50', '192.168.1', '192.168.1.50.', '192.168.1.1.50', '192.168. 1.50', '192.168,1.50', 'http://192.168.1.50', '192.168.1.50:80', '192.168.1.50/', '', 'a b']) assert(hostProblem(bad), bad);
+assert.match(hostProblem('192.168.1000.50'), /"1000" can't be a part/);
+
 // ---------- edits of a rule ----------
 const rule = { Id: 5, Name: 'R', TriggerParameters: { Script: 'a := 1;\r\nb := 2;', OnActions: [{ x: 1 }, { x: 2 }] }, LimitingConditionTypeId: 1, LimitingConditionParameters: {}, LimitingConditionInputs: {} };
 const edited = applyEdits(rule, [{ op: 'replace_text', path: '/TriggerParameters/Script', old_text: '1;\nb', new_text: '3;\nc' }, { op: 'remove', path: '/TriggerParameters/OnActions/0' },
@@ -186,7 +192,8 @@ async function firstCall(env, method = 'tools/call') {
   return result.content ? result.content[0].text : JSON.stringify(result);
 }
 assert.match(await firstCall({ TAPHOME_CONFIG: 'no-such-file.json' }), /node setup\.mjs/);
-assert.match(await firstCall({ TAPHOME_EXTENSION: '1', TAPHOME_HOST: '192.0.2.1', TAPHOME_USERNAME: 'x', TAPHOME_PASSWORD: '' }), /Settings > Extensions/);
+assert.match(await firstCall({ TAPHOME_EXTENSION: '1', TAPHOME_DATA_DIR: DATA, TAPHOME_HOST: '192.0.1000.1', TAPHOME_USERNAME: 'x', TAPHOME_PASSWORD: 'x' }), /address of the Core is wrong.*Settings/);
+assert.match(await firstCall({ TAPHOME_EXTENSION: '1', TAPHOME_HOST: '192.0.2.1', TAPHOME_USERNAME: 'x', TAPHOME_PASSWORD: '' }), /Settings > Desktop app > Extensions/);
 const EXT = { TAPHOME_EXTENSION: '1', TAPHOME_DATA_DIR: DATA };
 assert.match(await firstCall({ ...EXT, TAPHOME_ALLOW_CHANGES: 'true' }, 'tools/list'), /"control_devices".*"propose_rule_change".*"check_change"/);
 for (const off of ['false', '', '${user_config.allow_changes}']) assert.doesNotMatch(await firstCall({ ...EXT, TAPHOME_ALLOW_CHANGES: off }, 'tools/list'), /control_devices/);

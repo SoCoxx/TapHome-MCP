@@ -25,7 +25,7 @@ Example questions:
 Nothing else has to be installed, not even Node.js.
 
 1. Get `taphome-mcp-<version>.mcpb`: download it from the [latest release](https://github.com/SoCoxx/TapHome-MCP/releases/latest), or build it yourself (see [Development](#development)).
-2. Double-click the file, or drag it onto Settings → Extensions in Claude Desktop, and confirm the installation.
+2. In Claude Desktop, open *Settings → Desktop app → Extensions*, drag the file there and confirm the installation.
 3. Fill in the Core's IP address, the user name and the password, and turn the extension on.
 4. Ask about your home in a new conversation. The first answer takes a few seconds longer, because the login is checked then.
 
@@ -95,6 +95,7 @@ The server contains no AI and needs no API key. The model runs in the Claude cli
 
 ## Known limits
 
+- Claude Desktop can show small boxes with *FSI*, *LRI* or *PDI* around the values when it asks to save the settings (seen in 20.3155 on Windows). They come from Claude Desktop and aren't part of the saved values.
 - A device's log holds about its last 40 entries. The Core keeps raw values about 5 hours, hourly averages about 8 days, and daily and monthly averages 1 year.
 - After a Core update, replies can carry an `UNTESTED Core` warning until this repository is updated. `node probe/version.mjs` in the `node` folder shows whether the client still fits your Core.
 - Tested with Claude Desktop and Claude Code on Windows. macOS, Linux and other MCP clients have not been tried.

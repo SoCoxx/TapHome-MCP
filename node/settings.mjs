@@ -24,16 +24,31 @@ export const ALLOW_CHANGES = () => {
 };
 export const APP_DLL = env('TAPHOME_APP_DLL');
 
+// what is wrong with the form of the Core's address, or null
+export function hostProblem(host) {
+  const like = 'It has to look like 192.168.1.50: four numbers from 0 to 255 with dots between them, without "http://" and without a port.';
+  if (/^[\d.\s]+$/.test(host)) {
+    const parts = host.split('.'), wrong = parts.find((p) => !/^\d{1,3}$/.test(p) || Number(p) > 255);
+    if (parts.length === 4 && wrong === undefined) return null;
+    return `"${host}" is not a valid IP address${wrong ? ` ("${wrong}" can't be a part of one)` : ''}. ${like}`;
+  }
+  const name = /^(?=.{1,253}$)[a-z\d]([a-z\d-]{0,61}[a-z\d])?(\.[a-z\d]([a-z\d-]{0,61}[a-z\d])?)*$/i; // a name in the home network works too
+  return name.test(host) ? null : `"${host}" is not a valid address. ${like}`;
+}
+
 const read = () => { try { return JSON.parse(readFileSync(FILE, 'utf8')); } catch { return null; } };
 // -> { settings } or { problem: what the user has to do }
 export function loadSettings() {
   if (!EXTENSION) {
     if (!existsSync(FILE)) return { problem: `The server is not set up yet: the user has to run "node setup.mjs" in ${HERE}` };
-    const settings = read();
+    const settings = read(), wrong = settings && hostProblem(String(settings.host ?? ''));
+    if (wrong) return { problem: `The address of the Core is wrong: ${wrong} The user has to correct it in ${WHERE}.` };
     return settings ? { settings } : { problem: `${FILE} is not valid JSON` };
   }
   const host = env('TAPHOME_HOST'), username = env('TAPHOME_USERNAME'), password = process.env.TAPHOME_PASSWORD;
   if (!host || !username || !password) return { problem: `Not set up yet: the user has to fill in the Core's address, the user name and the password in ${WHERE}.` };
+  const wrong = hostProblem(host);
+  if (wrong) return { problem: `The address of the Core is wrong: ${wrong} The user has to correct it in ${WHERE}, then start a new conversation.` };
   let c = read();
   if (c?.host !== host || c?.username !== username) { // the salt is the same for every Core and user
     c = { host, username, passwordSalt: c?.passwordSalt ?? '' };
@@ -52,4 +67,4 @@ export function probeEnv() {
   } else delete e.TAPHOME_PASSWORD;
   return e;
 }
-export const WHERE = EXTENSION ? 'the settings of the TapHome extension (Claude Desktop: Settings > Extensions > TapHome > Configure)' : `${FILE} (or run "node setup.mjs" again)`;
+export const WHERE = EXTENSION ? 'the settings of the TapHome extension (Claude Desktop: Settings > Desktop app > Extensions > TapHome > Configure)' : `${FILE} (or run "node setup.mjs" again)`;

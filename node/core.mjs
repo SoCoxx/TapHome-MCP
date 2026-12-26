@@ -45,18 +45,23 @@ function runTool(tool, args, { input, timeout = TIMEOUT } = {}) {
   });
 }
 
-// After a refused login nothing more is tried with the same settings: repeated failures could lock the user.
-let refused = null;
+// After a refused login nothing more is tried with the same settings: a client would otherwise repeat it with every call.
+let refused = null; // { key, reason }
+const REASONS = { // by the Core's LoginResult
+  2: 'The password is wrong.',
+  3: 'The Core has no local user with this name.',
+  5: 'This user was deleted on the Core.',
+};
 async function run(tool, args, options) {
   const { settings, problem } = loadSettings();
   const failed = (text) => ({ ok: false, text });
   if (problem) return failed(problem);
   const key = JSON.stringify([settings.host, settings.username, settings.password]);
-  const refusal = () => failed(`The Core refused the login. The user has to check the user name and the password in ${WHERE}. It must be a local Core user with admin rights, not a TapHome cloud account.`);
-  if (refused === key) return refusal();
+  const refusal = () => failed(`The Core refused the login. ${refused.reason} The user has to correct it in ${WHERE}, then start a new conversation. The login must be a local Core user with admin rights, not a TapHome cloud account. No further attempt is made with these settings.`);
+  if (refused?.key === key) return refusal();
   const answer = (r) => {
     if (r.ok) return r;
-    if (/login failed/i.test(r.text)) { refused = key; return refusal(); }
+    if (/login failed/i.test(r.text)) { refused = { key, reason: REASONS[/LoginResult=(\d+)/.exec(r.text)?.[1]] ?? 'The user name or the password is wrong.' }; return refusal(); }
     const text = redact(r.text, secrets(settings)).trim();
     if (/E(TIMEDOUT|HOSTUNREACH|NETUNREACH|CONNREFUSED|NOTFOUND)/.test(text)) return failed(`The Core does not answer at ${settings.host}. The address is set in ${WHERE}. This computer has to be in the same network as the Core. (${text})`);
     return failed(text);
