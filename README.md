@@ -62,3 +62,7 @@ You need Node.js 20 or newer (there are no npm dependencies) and a TapHome Core 
 - A device's log holds about its last 40 entries. The Core keeps raw values about 5 hours, hourly averages about 8 days, and daily and monthly averages 1 year.
 - After a Core update, replies can carry an `UNTESTED Core` warning until TapHome-Core-WS is checked against the new version (`node probe/version.mjs` there).
 - Tested with Claude Code on Windows. Claude Desktop and other MCP clients should work but have not been tried.
+
+## License
+
+[MIT](LICENSE). It covers this repository only, not TapHome-Core-WS or anything of TapHome.
