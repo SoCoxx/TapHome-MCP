@@ -1,5 +1,5 @@
-// Tests the MCP server. It needs the TapHome-Core-WS clone, but without options no Core: masking, argument checks, documentation, protocol.
-// --live also calls every tool on the Core from the clone's config.json (read-only) and prints only sizes, no house data.
+// Tests the MCP server. Without options it needs no Core: masking, argument checks, documentation, protocol.
+// --live also calls every tool on the Core from config.json (read-only) and prints only sizes, no house data.
 //
 // Usage: node test.mjs [--live]
 import assert from 'node:assert/strict';
@@ -70,12 +70,12 @@ assert((await call('read_docs', { topic: 'writing' })).isError);
 assert((await call('read_docs', { topic: '../../../../config' })).isError);
 assert.match(text(await call('read_docs', { topic: 'core-engine', section: 'default priorities' })), /PushButton/);
 
-// without a clone the server still starts, and the call says what is missing
-const lone = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, TAPHOME_CORE_WS: fileURLToPath(new URL('no-such-folder', import.meta.url)) } });
+// before the setup the server still starts, and a call says what to do
+const lone = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, TAPHOME_CONFIG: 'no-such-file.json' } });
 lone.stdin.end(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'find', arguments: { queries: ['a'] } } })}\n`);
 let out = '';
 for await (const c of lone.stdout) out += c;
-assert.match(JSON.parse(out).result.content[0].text, /no TapHome-Core-WS clone/);
+assert.match(JSON.parse(out).result.content[0].text, /node setup\.mjs/);
 console.log('offline tests: ok');
 
 if (process.argv.includes('--live')) {

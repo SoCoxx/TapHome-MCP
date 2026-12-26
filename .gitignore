@@ -1,3 +1,5 @@
 config.json
 .session.json
+device-id.txt
+out/
 node_modules/

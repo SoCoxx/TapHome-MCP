@@ -1,0 +1,193 @@
+[
+  {
+    "name": "find",
+    "title": "Find devices and rules",
+    "description": "Find devices, smart rules, zones and categories by name, with the live values of the devices. Every word of a query must appear in the device's name, zone or category. Call this first when you don't know the exact name or id. Several queries in one call are faster than several calls. At most 40 devices per query are listed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "queries": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "What to look for, for example [\"light kitchen\", \"492\"]. Use the words of the house's own language."
+        },
+        "include_rules": {
+          "type": "boolean",
+          "description": "Also list each device's smart rules and whether the rule reads or writes it."
+        }
+      },
+      "required": [
+        "queries"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Find devices and rules",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "explain_device",
+    "title": "Explain a device",
+    "description": "Why a device did or didn't change: its live values and errors, its log (each change with its origin, the smart rule and the device that started it), every rule that writes it with its live status (for example blocked by its condition), and the current values those rules read. The Core keeps only about the last 40 log entries of a device.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The device: its id, or words from its name. If several match, the reply lists them with their ids."
+        },
+        "log_lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40,
+          "description": "Log entries to show, newest last. Default 20."
+        },
+        "brief": {
+          "type": "boolean",
+          "description": "Leave out the rule summaries, for a device with many rules."
+        }
+      },
+      "required": [
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Explain a device",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_rule",
+    "title": "Show a smart rule",
+    "description": "Everything about one smart rule: summary, full script or formula, its condition, live status on each device it writes and the other rules competing there, current values of what it reads, its errors and, for script rules, the variable values of the last run.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The smart rule: its id, or words from its name. If several match, the reply lists them with their ids."
+        }
+      },
+      "required": [
+        "rule"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Show a smart rule",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "history",
+    "title": "Value history",
+    "description": "Recorded values of a device over time, with a summary (minimum, maximum, average; for switches how often and how long each state lasted). Only values with recording turned on have a history. The Core keeps raw values about 5 hours, hourly averages about 8 days, daily and monthly averages 1 year; a suitable resolution is chosen from the range. An empty result for older raw values does not mean that nothing happened.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The device: its id, or words from its name. If several match, the reply lists them with their ids."
+        },
+        "value_type": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]+$",
+          "maxLength": 80,
+          "description": "The value to read, as \"find\" names it, for example RealTemperature. Default: the recorded one."
+        },
+        "hours": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 8784,
+          "description": "How far back to go. Default 5. Use 24 for a day, 720 for a month."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": [
+            "raw",
+            "1h",
+            "1d",
+            "1m"
+          ],
+          "description": "1m is one month. Default: chosen from the range."
+        },
+        "function": {
+          "type": "string",
+          "enum": [
+            "Avg",
+            "Min",
+            "Max",
+            "Count",
+            "SumOrIntegral",
+            "CurrentValue",
+            "Derivate"
+          ],
+          "description": "Statistics function of an hourly, daily or monthly resolution. Default Avg. SumOrIntegral gives a meter's consumption."
+        }
+      },
+      "required": [
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Value history",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "read_docs",
+    "title": "Read TapHome documentation",
+    "description": "Reference notes on how TapHome works: rule types and their fields, priorities and how the Core decides an output, device settings, error codes, interfaces (Modbus, MQTT, Packet Parser, KNX, cameras and others), access control. Without a topic it lists the topics and their sections. A long topic answers with its outline first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "A topic name from the list, for example rule-types."
+        },
+        "section": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "A section heading of that topic, or a part of it."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Read TapHome documentation",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  }
+]

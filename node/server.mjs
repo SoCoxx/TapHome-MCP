@@ -3,7 +3,7 @@
 //
 // Usage: node server.mjs     (normally started by the client, see the README)
 import { createInterface } from 'node:readline';
-import { TOOLS, INSTRUCTIONS, toolList, checkArgs, missingClone, fail } from './tools.mjs';
+import { TOOLS, TOOL_LIST, INSTRUCTIONS, checkArgs, fail } from './tools.mjs';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2024-11-05']; // newest first; any other request gets the newest
 const send = (m) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
@@ -24,12 +24,12 @@ async function handle(m) {
       } });
     }
     case 'ping': return send({ id: m.id, result: {} });
-    case 'tools/list': return send({ id: m.id, result: { tools: toolList() } });
+    case 'tools/list': return send({ id: m.id, result: { tools: TOOL_LIST } });
     case 'tools/call': {
       const tool = TOOLS.find((t) => t.name === m.params?.name);
       if (!tool) return error(m.id, -32602, `unknown tool: ${m.params?.name}`);
       const args = m.params.arguments ?? {};
-      const bad = checkArgs(tool, args) ?? missingClone();
+      const bad = checkArgs(tool, args);
       if (bad) return send({ id: m.id, result: fail(bad) });
       try { return send({ id: m.id, result: await tool.run(args) }); }
       catch (e) { console.error(e); return error(m.id, -32603, 'internal error'); }
