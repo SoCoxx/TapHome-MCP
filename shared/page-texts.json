@@ -1,0 +1,42 @@
+{
+  "en": {
+    "intro": "Claude proposes a change of your TapHome. Nothing has happened yet.",
+    "titles": { "control": "Control devices?", "create_rule": "Create a smart rule?", "update_rule": "Change a smart rule?", "delete_rule": "Delete a smart rule?" },
+    "device": "Device", "what": "Value", "now": "Now", "after": "After", "on": "on", "off": "off", "nothing": "(nothing)",
+    "press": { "1": "short press", "2": "long press", "3": "double press", "4": "triple press" },
+    "types": { "SwitchState": "Switch", "MultiValueSwitchState": "State", "BlindsLevel": "Blind position", "BlindsSlope": "Slat tilt", "SlideLevel": "Position", "AnalogOutputValue": "Brightness or level", "TemperatureSetPoint": "Target temperature", "VariableState": "Variable", "ButtonPressed": "Button", "HueBrightness": "Brightness", "CorrelatedColorTemperature": "White tone" },
+    "rule": "The rule", "field": "Field", "fields": "All fields that are stored",
+    "reason": "Claude's explanation",
+    "safety": "If the Core can't read the changed script or formula, the previous state is put back by itself. You can also ask Claude later to undo the change.",
+    "approve": "Approve", "once": "Allow once", "deny": "Decline", "always": "Always allow this device", "alwaysMany": "Always allow these devices",
+    "alwaysNote": "With \"Always allow\", Claude can control the device from now on without asking. Don't use it for gates, doors, locks and appliances that can be dangerous.",
+    "warnings": {
+      "evaluated_now": "The Core may run the rule once as soon as it is stored, so a device it controls can change right away.",
+      "no_example": "Your home has no other rule of this type to compare this one with. Check it in the TapHome app afterwards.",
+      "new_id": "The rule comes back as a new one: its priority and user permissions can differ from the deleted rule.",
+      "changed_since": "The rule was changed again after the change that is being undone. The later change is lost too."
+    },
+    "states": { "applying": "The change is being carried out", "done": "Done", "failed": "The change failed", "denied": "Declined, nothing was changed", "expired": "Too late, nothing was changed" },
+    "close": "You can close this page and go back to Claude."
+  },
+  "sk": {
+    "intro": "Claude navrhuje zmenu vo vašom TapHome. Zatiaľ sa nič nestalo.",
+    "titles": { "control": "Ovládať zariadenia?", "create_rule": "Vytvoriť inteligentné pravidlo?", "update_rule": "Zmeniť inteligentné pravidlo?", "delete_rule": "Vymazať inteligentné pravidlo?" },
+    "device": "Zariadenie", "what": "Hodnota", "now": "Teraz", "after": "Po zmene", "on": "zapnuté", "off": "vypnuté", "nothing": "(nič)",
+    "press": { "1": "krátke stlačenie", "2": "dlhé stlačenie", "3": "dvojité stlačenie", "4": "trojité stlačenie" },
+    "types": { "SwitchState": "Vypínač", "MultiValueSwitchState": "Stav", "BlindsLevel": "Poloha žalúzie", "BlindsSlope": "Náklon lamiel", "SlideLevel": "Poloha", "AnalogOutputValue": "Jas alebo úroveň", "TemperatureSetPoint": "Požadovaná teplota", "VariableState": "Premenná", "ButtonPressed": "Tlačidlo", "HueBrightness": "Jas", "CorrelatedColorTemperature": "Odtieň bielej" },
+    "rule": "Pravidlo", "field": "Pole", "fields": "Všetky ukladané polia",
+    "reason": "Vysvetlenie od Claude",
+    "safety": "Ak Core zmenený skript alebo vzorec nedokáže prečítať, predošlý stav sa vráti sám. Zmenu môžete dať Claude vrátiť aj neskôr.",
+    "approve": "Schváliť", "once": "Povoliť raz", "deny": "Odmietnuť", "always": "Povoliť toto zariadenie vždy", "alwaysMany": "Povoliť tieto zariadenia vždy",
+    "alwaysNote": "Pri možnosti „vždy“ bude Claude zariadenie odteraz ovládať bez pýtania. Nepoužívajte ju pre brány, dvere, zámky a spotrebiče, ktoré môžu byť nebezpečné.",
+    "warnings": {
+      "evaluated_now": "Core môže pravidlo hneď po uložení raz vykonať, takže zariadenie, ktoré ovláda, sa môže okamžite zmeniť.",
+      "no_example": "V dome nie je iné pravidlo tohto typu, s ktorým by sa dalo porovnať. Skontrolujte ho potom v aplikácii TapHome.",
+      "new_id": "Pravidlo sa vráti ako nové: jeho priorita a oprávnenia používateľov sa môžu líšiť od vymazaného.",
+      "changed_since": "Pravidlo sa po zmene, ktorá sa vracia, menilo ešte raz. Stratí sa aj táto neskoršia zmena."
+    },
+    "states": { "applying": "Zmena sa vykonáva", "done": "Hotovo", "failed": "Zmena sa nepodarila", "denied": "Odmietnuté, nič sa nezmenilo", "expired": "Neskoro, nič sa nezmenilo" },
+    "close": "Stránku môžete zavrieť a vrátiť sa do Claude."
+  }
+}

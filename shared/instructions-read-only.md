@@ -1,0 +1,1 @@
+- This server only reads: no tool here can switch a device or change the configuration. When the user wants a change, say so and explain how to make it in the TapHome app, or that changes can be allowed in this server's settings.

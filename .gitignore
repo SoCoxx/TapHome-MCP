@@ -1,6 +1,8 @@
 config.json
 .session.json
 device-id.txt
+allowed-devices.json
+changes/
 out/
 dist/
 node_modules/

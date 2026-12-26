@@ -1,4 +1,4 @@
-Read-only access to a TapHome smart home Core: devices with live values, smart rules, logs, value history, and reference documentation. No tool here can switch a device or change the configuration. When the user wants a change, say so and explain how to make it in the TapHome app.
+Access to a TapHome smart home Core: devices with live values, smart rules, logs, value history, and reference documentation.
 
 - Start with "find" when you don't know the exact device or rule. Name searches ignore case and diacritics.
 - For "why did / didn't X happen", call "explain_device" on the device, then "get_rule" on a rule it names if you need the full script. If another device started the change, explain that one next.

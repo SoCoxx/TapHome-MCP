@@ -15,8 +15,13 @@ const env = (k) => { const v = process.env[k]?.trim(); return v && !v.startsWith
 export const EXTENSION = process.env.TAPHOME_EXTENSION === '1';
 const dataDir = () => join(process.platform === 'win32' ? process.env.APPDATA || join(homedir(), 'AppData', 'Roaming')
   : process.platform === 'darwin' ? join(homedir(), 'Library', 'Application Support') : process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'TapHome-MCP');
-const DATA = EXTENSION ? env('TAPHOME_DATA_DIR') ?? dataDir() : HERE;
+export const DATA = EXTENSION ? env('TAPHOME_DATA_DIR') ?? dataDir() : HERE;
 const FILE = EXTENSION ? join(DATA, 'config.json') : resolve(HERE, process.env.TAPHOME_CONFIG || 'config.json');
+// Changing anything has to be turned on: "allowChanges": true in config.json, or the extension's setting. Read once at the start.
+export const ALLOW_CHANGES = () => {
+  const v = env('TAPHOME_ALLOW_CHANGES');
+  return v !== undefined ? /^(1|true)$/i.test(v) : !EXTENSION && read()?.allowChanges === true;
+};
 export const APP_DLL = env('TAPHOME_APP_DLL');
 
 const read = () => { try { return JSON.parse(readFileSync(FILE, 'utf8')); } catch { return null; } };

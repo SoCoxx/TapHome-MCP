@@ -1,86 +1,30 @@
-// The tools the MCP server offers. All of them only read. Each live tool runs one of the read-only command-line tools
-// in probe/ (a fixed list, no shell), so the server itself holds no connection to the Core and no
-// credentials reach the client. There is no tool that sends an arbitrary request, on purpose.
+// The tools the MCP server offers. The reading ones run a read-only command-line tool from probe/ (a fixed list, no shell),
+// so the server itself holds no connection to the Core and no credentials reach the client. The changing ones exist only
+// when the user turned changes on, and need the user's approval outside the chat (see changes.mjs). There is no tool that
+// sends an arbitrary request, on purpose.
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Worker } from 'node:worker_threads';
-import { APP_DLL, WHERE, loadSettings, probeEnv } from './settings.mjs';
+import { checkChange, controlDevices, proposeRuleChange } from './changes.mjs';
+import { MASK, clean, probe } from './core.mjs';
+import { ALLOW_CHANGES } from './settings.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHARED = join(HERE, '..', 'shared'); // what doesn't depend on the programming language
 const DOCS = join(SHARED, 'docs');
-const TIMEOUT = 60000;    // ms per tool run
 const MAX_TEXT = 60000;   // characters per reply; clients refuse or cut much longer ones
 const DOC_WHOLE = 16000;  // a longer document is answered with its outline, and read by section
 
-export const INSTRUCTIONS = readFileSync(join(SHARED, 'instructions.md'), 'utf8').trim();
+export const CHANGES = ALLOW_CHANGES();
+export const INSTRUCTIONS = ['instructions', CHANGES ? 'instructions-changes' : 'instructions-read-only'].map((f) => readFileSync(join(SHARED, `${f}.md`), 'utf8').trim()).join('\n');
 
 // lower case, no diacritics
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-// ---------- secrets ----------
-// Rule scripts can carry credentials (URLs, HTTP headers), so every live reply passes through this.
-const MASK = '•••';
-export function redact(text, secrets = []) {
-  let s = text;
-  for (const x of secrets) if (x && x.length >= 6) s = s.split(x).join(MASK);
-  return s
-    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9+/=._~-]{8,}/gi, `$1 ${MASK}`)
-    .replace(/(:\/\/[^\s/:@"']*:)[^\s/@"']+@/g, `$1${MASK}@`)
-    .replace(/((?:token|passw(?:or)?d|pwd|passphrase|heslo|secret|api[_-]?key)["']?\s*(?::=|[:=])\s*["']?)[^\s"'&,;)]+/gi, `$1${MASK}`);
-}
-
-// ---------- running a probe tool ----------
-// In a worker thread, not a new process: inside Claude Desktop the server runs in the Node.js built into that app, which
-// can't be started a second time. A tool's process.exit() ends only its thread.
-function runTool(tool, args) {
-  return new Promise((resolve) => {
-    const w = new Worker(join(HERE, 'probe', `${tool}.mjs`), { argv: args, env: probeEnv(), stdout: true, stderr: true });
-    const all = async (stream) => { let t = ''; stream.setEncoding('utf8'); for await (const c of stream) t += c; return t; };
-    const out = all(w.stdout), err = all(w.stderr);
-    let thrown = null, late = false;
-    const timer = setTimeout(() => { late = true; w.terminate(); }, TIMEOUT);
-    w.on('error', (e) => { thrown = e; });
-    w.on('exit', async (code) => {
-      clearTimeout(timer);
-      const stderr = await err;
-      if (late) resolve({ ok: false, text: `the Core did not answer within ${TIMEOUT / 1000} s` });
-      else if (thrown) resolve({ ok: false, text: thrown.message });
-      else if (code) resolve({ ok: false, text: stderr || `${tool} failed (exit code ${code})` });
-      else resolve({ ok: true, text: [(await out).trim(), stderr.trim()].filter(Boolean).join('\n\n') });
-    });
-  });
-}
-
-// After a refused login nothing more is tried with the same settings: repeated failures could lock the user.
-let refused = null;
-async function run(tool, args) {
-  const { settings, problem } = loadSettings();
-  if (problem) return fail(problem);
-  const key = JSON.stringify([settings.host, settings.username, settings.password]);
-  const refusal = () => fail(`The Core refused the login. The user has to check the user name and the password in ${WHERE}. It must be a local Core user with admin rights, not a TapHome cloud account.`);
-  if (refused === key) return refusal();
-  const secrets = [settings.password, settings.passwordSalt, settings.cloud?.password];
-  const answer = (r) => {
-    if (!r.ok && /login failed/i.test(r.text)) { refused = key; return refusal(); }
-    if (!r.ok && /E(TIMEDOUT|HOSTUNREACH|NETUNREACH|CONNREFUSED|NOTFOUND)/.test(r.text)) return fail(`The Core does not answer at ${settings.host}. The address is set in ${WHERE}. This computer has to be in the same network as the Core. (${redact(r.text, secrets).trim()})`);
-    const text = redact(r.text, secrets).trim();
-    return r.ok ? reply(text) : fail(text);
-  };
-  if (!settings.passwordSalt) { // the first call: read the salt from the TapHome app and check the login
-    const r = await runTool('auth', APP_DLL ? [APP_DLL] : []);
-    if (!r.ok && /TapHome app not found|^no TapHome\.Core/.test(r.text)) return fail(`The TapHome Windows app was not found on this computer. The server reads a constant from it that the login needs. The user has to install "TapHome" from the Microsoft Store, or give the path of a copied TapHome.Core.Lib.Common.dll in ${WHERE}.`);
-    if (!r.ok) return answer(r);
-  }
-  return answer(await runTool(tool, args));
-}
-// One at a time: the tools share the stored session file, and the Core should not get a burst of sessions.
-let queue = Promise.resolve();
-function probe(tool, args) {
-  const p = queue.then(() => run(tool, args));
-  queue = p.catch(() => {});
-  return p;
+// runs a read-only tool and answers with its output
+async function live(tool, args) {
+  const r = await probe(tool, args);
+  return r.ok ? reply(clean([r.text, r.note].filter(Boolean).join('\n\n'))) : fail(r.text);
 }
 const reply = (text) => ({ content: [{ type: 'text', text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n… (cut at ${MAX_TEXT} characters, ask for less)` : text }] });
 export const fail = (text) => ({ ...reply(text), isError: true });
@@ -127,36 +71,53 @@ function readDocs({ topic, section }) {
 // ---------- the tools ----------
 // Names, descriptions and argument schemas are in shared/tools.json, as tools/list sends them. Here is what each runs.
 const RUN = {
-  find: (a) => probe('find', [...a.queries, ...(a.include_rules ? ['--rules'] : [])]),
-  explain_device: (a) => probe('why', [a.device, ...(a.log_lines ? ['--log', String(a.log_lines)] : []), ...(a.brief ? ['--brief'] : [])]),
-  get_rule: (a) => probe('rule', [a.rule]),
-  history: (a) => probe('history', [a.device, ...(a.value_type ? [a.value_type] : []), ...(a.hours ? ['--hours', String(a.hours)] : []),
+  find: (a) => live('find', [...a.queries, ...(a.include_rules ? ['--rules'] : [])]),
+  explain_device: (a) => live('why', [a.device, ...(a.log_lines ? ['--log', String(a.log_lines)] : []), ...(a.brief ? ['--brief'] : [])]),
+  get_rule: (a) => live('rule', [a.rule, ...(a.definition ? ['--definition'] : [])]),
+  history: (a) => live('history', [a.device, ...(a.value_type ? [a.value_type] : []), ...(a.hours ? ['--hours', String(a.hours)] : []),
     ...(a.resolution ? ['--agg', a.resolution] : []), ...(a.function ? ['--fn', a.function] : [])]),
   read_docs: async (a) => readDocs(a),
+  control_devices: (a) => decided(controlDevices(a)),
+  propose_rule_change: (a) => decided(proposeRuleChange(a)),
+  check_change: (a) => decided(checkChange(a)),
 };
-export const TOOL_LIST = JSON.parse(readFileSync(join(SHARED, 'tools.json'), 'utf8'));
+const decided = async (p) => { const [ok, text] = await p; return ok ? reply(text) : fail(text); };
+const CHANGING = ['control_devices', 'propose_rule_change', 'check_change'];
+export const TOOL_LIST = JSON.parse(readFileSync(join(SHARED, 'tools.json'), 'utf8')).filter((t) => CHANGES || !CHANGING.includes(t.name));
 export const TOOLS = TOOL_LIST.map((t) => {
   if (!RUN[t.name]) throw new Error(`shared/tools.json: nothing implements "${t.name}"`);
   return { ...t, run: RUN[t.name] };
 });
 
-// Checks arguments against the schema keywords used in shared/tools.json; returns the first problem or null. Strings starting with
-// "-" are refused so that no argument can become an option of a command-line tool.
+// Checks arguments against the schema keywords used in shared/tools.json; returns the first problem or null. Direct
+// arguments starting with "-" are refused so that none can become an option of a command-line tool; nested ones are passed as JSON.
 export function checkArgs(tool, args) {
-  if (args === null || typeof args !== 'object' || Array.isArray(args)) return 'arguments must be an object';
-  for (const k of tool.inputSchema.required) if (args[k] === undefined) return `"${k}" is required`;
-  const check = (v, p, at) => {
+  const object = (o, schema, at, top) => {
+    if (o === null || typeof o !== 'object' || Array.isArray(o)) return `${at || 'arguments'} must be an object`;
+    if (!schema.properties) return null; // free form
+    const name = (k) => (at ? `"${k}" of ${at}` : `"${k}"`);
+    for (const k of schema.required ?? []) if (o[k] === undefined) return `${name(k)} is required`;
+    for (const [k, v] of Object.entries(o)) {
+      if (!Object.hasOwn(schema.properties, k)) return `unknown argument ${name(k)}`;
+      const e = check(v, schema.properties[k], name(k), top);
+      if (e) return e;
+    }
+    return null;
+  };
+  const check = (v, p, at, top) => {
+    if (!p.type) return null;
+    if (p.type === 'object') return object(v, p, at, false);
     if (p.type === 'array') {
       if (!Array.isArray(v)) return `${at} must be a list`;
       if (v.length < p.minItems || v.length > p.maxItems) return `${at} must have ${p.minItems} to ${p.maxItems} items`;
-      for (const x of v) { const e = check(x, p.items, `each item of ${at}`); if (e) return e; }
+      for (const x of v) { const e = check(x, p.items, `each item of ${at}`, top); if (e) return e; }
       return null;
     }
     if (p.type === 'integer' ? !Number.isInteger(v) : p.type === 'number' ? !Number.isFinite(v) : typeof v !== p.type) return `${at} must be of type ${p.type}`;
     if (p.type === 'string') {
       if (p.minLength && !v.trim()) return `${at} is empty`;
       if (p.maxLength && v.length > p.maxLength) return `${at} is too long`;
-      if (/^\s*-/.test(v)) return `${at} must not start with "-"`;
+      if (top && /^\s*-/.test(v)) return `${at} must not start with "-"`;
       if (v.includes('\0')) return `${at} contains an invalid character`;
       if (p.pattern && !new RegExp(p.pattern).test(v)) return `${at} has a wrong format`;
     }
@@ -165,10 +126,6 @@ export function checkArgs(tool, args) {
     if (p.maximum !== undefined && v > p.maximum) return `${at} must be at most ${p.maximum}`;
     return null;
   };
-  for (const [k, v] of Object.entries(args)) {
-    if (!Object.hasOwn(tool.inputSchema.properties, k)) return `unknown argument "${k}"`;
-    const e = check(v, tool.inputSchema.properties[k], `"${k}"`);
-    if (e) return e;
-  }
-  return null;
+  if (JSON.stringify(args)?.includes(MASK)) return `the arguments contain "${MASK}", which stands for a masked password or token. Change only the parts around it, with small edits`;
+  return object(args, tool.inputSchema, '', true);
 }

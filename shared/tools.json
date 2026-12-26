@@ -84,6 +84,10 @@
           "minLength": 1,
           "maxLength": 200,
           "description": "The smart rule: its id, or words from its name. If several match, the reply lists them with their ids."
+        },
+        "definition": {
+          "type": "boolean",
+          "description": "Return the stored definition as JSON instead of the readable summary: the form that a new rule or an edit of a rule uses."
         }
       },
       "required": [
@@ -188,6 +192,197 @@
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
+    }
+  },
+  {
+    "name": "control_devices",
+    "title": "Control devices",
+    "description": "Set values of devices: switch a light, set a target temperature, move a blind, set a variable, press a button. Only when the user asked for it. The user confirms it on a page that opens in their browser, unless they chose to always allow all of these devices. Put everything that belongs together into one call. A smart rule can change the device back; explain_device shows why.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "description": "The devices and their new values, carried out in this order.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "device": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The device: its id, or words from its name that fit only this one."
+              },
+              "value": {
+                "type": "number",
+                "description": "The new value, in the form that find shows: 0 or 1 for a switch, 0 to 1 for a brightness or a blind (blind: 1 is down), °C for a target temperature, the number of the state for a multi-value switch. A button takes 1 short, 2 long, 3 double, 4 triple press."
+              },
+              "value_type": {
+                "type": "string",
+                "enum": [
+                  "SwitchState",
+                  "MultiValueSwitchState",
+                  "AnalogOutputValue",
+                  "BlindsLevel",
+                  "BlindsSlope",
+                  "SlideLevel",
+                  "TemperatureSetPoint",
+                  "VariableState",
+                  "ButtonPressed",
+                  "HueBrightness",
+                  "CorrelatedColorTemperature"
+                ],
+                "description": "Which value to set. Needed only for a device with several, such as a dimmer (SwitchState or AnalogOutputValue)."
+              }
+            },
+            "required": [
+              "device",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "What the change does and why, in one to three plain sentences in the user's language. The user reads it on the approval page."
+        }
+      },
+      "required": [
+        "actions",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Control devices",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "propose_rule_change",
+    "title": "Propose a smart rule change",
+    "description": "Prepare a change of one smart rule. It is checked against the live Core and shown to the user on a page in their browser; it is stored only when they approve it there. action \"update\": rule and edits. \"create\": definition. \"delete\": rule. \"undo\": change_id of a change made here earlier. The reply says whether it was approved, or that it is still waiting.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "create",
+            "update",
+            "delete",
+            "undo"
+          ]
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "For update and delete: the rule's id, or words from its name that fit only this one."
+        },
+        "edits": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "description": "For update: edits of the definition that get_rule returns with \"definition\": true, applied in order.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "set",
+                  "remove",
+                  "replace_text"
+                ],
+                "description": "replace_text changes a part of a text, for scripts and formulas."
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "JSON Pointer, for example /TriggerParameters/Script or /TriggerParameters/OnActions/0. \"-\" as the last part appends to a list."
+              },
+              "value": {
+                "description": "For set: the new value, any JSON."
+              },
+              "old_text": {
+                "type": "string",
+                "maxLength": 50000,
+                "description": "For replace_text: the text to replace. It must occur exactly once."
+              },
+              "new_text": {
+                "type": "string",
+                "maxLength": 50000,
+                "description": "For replace_text: the text to put there."
+              }
+            },
+            "required": [
+              "op",
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "definition": {
+          "type": "object",
+          "description": "For create: the complete rule in the form that get_rule returns with \"definition\": true, without Id and Version. Refer to devices by their ids. IsEnabled is true when left out."
+        },
+        "change_id": {
+          "type": "string",
+          "pattern": "^[0-9]{14}-[0-9a-f]{4}$",
+          "description": "For undo: the id of the earlier change. check_change lists them."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "What the change does and why, in one to three plain sentences in the user's language. The user reads it on the approval page."
+        }
+      },
+      "required": [
+        "action",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Propose a smart rule change",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "check_change",
+    "title": "Check a change",
+    "description": "Whether the user has approved a change that was waiting, and how it ended. Waits up to 45 seconds for the decision. Without an id it lists the rule changes made here, which can be undone.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9]{14}-[0-9a-f]{4}$",
+          "description": "The id that the waiting change was reported with."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "Check a change",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
     }
   }
 ]

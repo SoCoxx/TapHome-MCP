@@ -55,7 +55,12 @@ for (;;) {
 }
 const username = await ask('User name', { fallback: old.username });
 const password = await ask('Password', { fallback: old.password, secret: true });
-writeFileSync(FILE, `${JSON.stringify({ ...old, host, username, password, passwordSalt: old.passwordSalt ?? '' }, null, 2)}\n`, { mode: 0o600 });
+const yes = (s) => /^(y|a)/i.test(s);
+const allowChanges = yes(await ask(`
+Claude can only read, or also propose to control devices and change smart rules.
+You would approve each change on a page in your browser.
+Allow changes? (y/n)`, { fallback: old.allowChanges ? 'y' : 'n' }));
+writeFileSync(FILE, `${JSON.stringify({ ...old, host, username, password, allowChanges, passwordSalt: old.passwordSalt ?? '' }, null, 2)}\n`, { mode: 0o600 });
 
 console.log('\nChecking the login ...');
 const env = { ...process.env };

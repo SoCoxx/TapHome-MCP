@@ -1,12 +1,24 @@
 // Tests the MCP server. Without options it needs no Core: masking, argument checks, documentation, protocol.
-// --live also calls every tool on the Core from config.json (read-only) and prints only sizes, no house data.
+// --live also calls every reading tool on the Core from config.json and prints only sizes, no house data.
 //
 // Usage: node test.mjs [--live]
+process.env.TAPHOME_ALLOW_CHANGES = '1'; // the whole tool list; the server without it is tested below
+process.env.TAPHOME_EXTENSION = '1';     // so that a file of the user is neither read nor changed
+process.env.TAPHOME_HOST = '192.0.2.1'; process.env.TAPHOME_USERNAME = 'test'; process.env.TAPHOME_PASSWORD = 'test-password';
+process.env.TAPHOME_DATA_DIR = mkdtempSync(join(tmpdir(), 'taphome-mcp-test-'));
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { redact, checkArgs, sections, TOOLS } from './tools.mjs';
+const DATA = process.env.TAPHOME_DATA_DIR;
+const { redact } = await import('./core.mjs');
+const { checkArgs, sections, TOOLS } = await import('./tools.mjs');
+const { checkChange, controlDevices, parts, proposeRuleChange } = await import('./changes.mjs');
+const { applyEdits, diff } = await import('./probe/change.mjs');
 
 // ---------- masking ----------
 const hidden = (text, secret, secrets) => { const r = redact(text, secrets); assert(!r.includes(secret), `not masked: ${r}`); };
@@ -16,6 +28,9 @@ hidden('Authorization: Basic YWRtaW46aGVzbG8=', 'YWRtaW46');
 hidden('Authorization: Bearer abcdefgh.ijk', 'abcdefgh');
 hidden('VAR password := "hunter2";', 'hunter2');
 hidden('{"apiKey": "k-998877"}', 'k-998877');
+hidden(JSON.stringify('VAR password := "hunter2";'), 'hunter2');
+hidden(JSON.stringify({ token: 'k-998877' }), 'k-998877');
+assert.equal(redact(JSON.stringify('# token=abc123\r\nVa > 5;')), JSON.stringify('# token=•••\r\nVa > 5;'));
 hidden('the text has MyLongPass inside', 'MyLongPass', ['MyLongPass']);
 for (const same of ['RealTemperature=21 since 12-26 20:11', 'http://192.168.1.60:8080/x', 'IF Te + 2 < Se THEN 1 ELSE 0 END'])
   assert.equal(redact(same, ['1', '', undefined]), same);
@@ -29,6 +44,14 @@ for (const [n, a, ok] of [
   ['history', { device: '12', value_type: 'RealTemperature', hours: 24, resolution: '1h' }, true],
   ['history', { device: '12', value_type: '--cloud' }, false], ['history', { device: '12', resolution: '2h' }, false], ['history', { device: '12', hours: '5' }, false],
   ['read_docs', {}, true], ['read_docs', [], false],
+  ['control_devices', { actions: [{ device: '12', value: -5 }], reason: 'x' }, true], ['control_devices', { actions: [{ device: '12' }], reason: 'x' }, false],
+  ['control_devices', { actions: [], reason: 'x' }, false], ['control_devices', { actions: [{ device: '12', value: '1' }], reason: 'x' }, false],
+  ['control_devices', { actions: [{ device: '12', value: 1, x: 1 }], reason: 'x' }, false], ['control_devices', { actions: [{ device: '12', value: 1 }] }, false],
+  ['control_devices', { actions: [{ device: '12', value: 1, value_type: 'AlarmMode' }], reason: 'x' }, false],
+  ['propose_rule_change', { action: 'update', rule: '5', edits: [{ op: 'replace_text', path: '/Name', old_text: '- a', new_text: '-b' }], reason: 'x' }, true],
+  ['propose_rule_change', { action: 'update', rule: '5', edits: [{ op: 'set', path: '/Name', value: 'token=•••' }], reason: 'x' }, false],
+  ['propose_rule_change', { action: 'create', definition: { a: { b: 1 } }, reason: 'x' }, true], ['propose_rule_change', { action: 'create', definition: [], reason: 'x' }, false],
+  ['propose_rule_change', { action: 'undo', change_id: '../config', reason: 'x' }, false], ['check_change', { id: '../config' }, false],
 ]) assert.equal(checkArgs(tool(n), a) === null, ok, `${n} ${JSON.stringify(a)}: ${checkArgs(tool(n), a)}`);
 
 // ---------- documents ----------
@@ -36,7 +59,88 @@ const s = sections('# T\nintro\n## A\na\n### A1\na1\n```\n## not a heading\n```\
 assert.deepEqual(s.heads.map((h) => h.title), ['A', 'A1', 'B']);
 assert(s.heads[0].text.includes('a1') && !s.heads[0].text.includes('## B') && s.intro === '# T\nintro');
 
+// ---------- edits of a rule ----------
+const rule = { Id: 5, Name: 'R', TriggerParameters: { Script: 'a := 1;\r\nb := 2;', OnActions: [{ x: 1 }, { x: 2 }] }, LimitingConditionTypeId: 1, LimitingConditionParameters: {}, LimitingConditionInputs: {} };
+const edited = applyEdits(rule, [{ op: 'replace_text', path: '/TriggerParameters/Script', old_text: '1;\nb', new_text: '3;\nc' }, { op: 'remove', path: '/TriggerParameters/OnActions/0' },
+  { op: 'set', path: '/TriggerParameters/OnActions/-', value: { x: 3 } }, { op: 'remove', path: '/LimitingConditionParameters' }]);
+assert.deepEqual(edited, { Id: 5, Name: 'R', TriggerParameters: { Script: 'a := 3;\r\nc := 2;', OnActions: [{ x: 2 }, { x: 3 }] } });
+assert.equal(rule.TriggerParameters.OnActions.length, 2);
+for (const e of [{ op: 'set', path: '/Id', value: 1 }, { op: 'set', path: '/Priorities/5', value: 1 }, { op: 'set', path: 'Name', value: 'x' }, { op: 'set', path: '/a/b', value: 1 }, { op: 'remove', path: '/Nope' },
+  { op: 'set', path: '/__proto__/x', value: 1 }, { op: 'set', path: '/TriggerParameters/OnActions/9', value: 1 }, { op: 'replace_text', path: '/TriggerParameters/Script', old_text: ':=', new_text: '' }, { op: 'set', path: '/Name' }])
+  assert.throws(() => applyEdits(rule, [e]), undefined, JSON.stringify(e));
+assert.deepEqual(diff({ a: 1, b: [1, 2] }, { a: 1, b: [1, 3] }), [{ path: '/b/1', from: 2, to: 3 }]);
+
+// ---------- approval, with a pretended Core and browser ----------
+const sent = [];
+const PLANS = {
+  control: (q) => ({ kind: 'control', actions: q.actions.map((a) => ({ target: { id: Number(a.device), name: `Light ${a.device} <b>`, where: '' }, value: { type: 'SwitchState', now: '0', to: a.value, label: '' } })) }),
+  update_rule: () => ({ kind: 'update_rule', target: { id: 7, name: 'Rule' }, warnings: ['evaluated_now'], before: 'A\nB', after: 'A\n\u202eC', fields: [{ path: '/Name', from: 'x', to: 'token=abc123' }], payload: {} }),
+};
+parts.probe = async (tool, [step], { input }) => {
+  const q = JSON.parse(input);
+  if (step === 'plan') return { ok: true, text: JSON.stringify({ ...PLANS[q.kind](q), ok: true }) };
+  sent.push(q);
+  return { ok: true, text: JSON.stringify(q.kind === 'control' ? { ok: true, results: q.actions.map((a) => ({ name: a.target.name, ok: true, values: { SwitchState: a.value.to } })) } : { ok: true, id: 7, differs: [], errors: [] }) };
+};
+const http = (url, { method = 'GET', headers = {}, body } = {}) => new Promise((done, bad) => {
+  const r = request(url, { method, headers, agent: false }, async (res) => { let t = ''; for await (const c of res) t += c; done({ status: res.statusCode, text: t }); });
+  r.on('error', bad); r.end(body);
+});
+const origin = (url) => new URL(url).origin;
+const click = (url, choice) => http(url, { method: 'POST', headers: { origin: origin(url), 'accept-language': 'sk-SK,en;q=0.5' }, body: `choice=${choice}` });
+const once = async (choice, start) => { // opens the page, looks at it, clicks
+  let page = null, address = null;
+  parts.openBrowser = async (url) => { address = url; setTimeout(async () => { page = await http(url); if (choice) await click(url, choice); }, 10); };
+  const r = await start();
+  return { ok: r[0], text: r[1], page, address };
+};
+const light = (d) => controlDevices({ actions: [{ device: d, value: 1 }], reason: 'because <script>' });
+let r = await once('deny', () => light('1'));
+assert(!r.ok && /DECLINED/.test(r.text) && sent.length === 0);
+assert(r.page.text.includes('Light 1 &lt;b&gt;') && !r.page.text.includes('<script') && r.page.text.includes('because &lt;script&gt;'));
+r = await once('once', () => light('1'));
+assert(r.ok && /approved/.test(r.text) && sent.length === 1 && !existsSync(join(DATA, 'allowed-devices.json')));
+r = await once('always', () => light('1'));
+assert(r.ok && sent.length === 2);
+r = await once('deny', () => light('1')); // no page any more
+assert(r.ok && r.address === null && sent.length === 3);
+r = await once('deny', () => controlDevices({ actions: [{ device: '1', value: 1 }, { device: '2', value: 1 }], reason: 'x' }));
+assert(!r.ok && r.address && sent.length === 3); // one of them is not allowed yet
+
+// who else could approve: another website, another host name, a wrong address, a wrong choice, a second click
+const change = () => proposeRuleChange({ action: 'update', rule: '7', edits: [{ op: 'set', path: '/Name', value: 'y' }], reason: 'x' });
+let url;
+parts.openBrowser = async (u) => { url = u; };
+const pending = change();
+while (!url) await new Promise((d) => setTimeout(d, 5));
+assert(/^http:\/\/127\.0\.0\.1:\d+\/[\w-]{32}$/.test(url));
+const post = { method: 'POST', body: 'choice=once' };
+assert.equal((await http(url, post)).status, 403);
+assert.equal((await http(url, { ...post, headers: { origin: 'http://evil.example' } })).status, 403);
+assert.equal((await http(url, { ...post, headers: { origin: origin(url), host: 'evil.example' } })).status, 403);
+assert.equal((await http(`${origin(url)}/`, { ...post, headers: { origin: origin(url) } })).status, 404);
+assert.equal((await click(url, 'always')).status, 400); // only for devices
+assert(!(await change())[0]); // one at a time
+const list = (await checkChange({}))[1], id = /^(\S+) {2}WAITING/.exec(list)[1];
+assert(!list.includes(url) && sent.length === 3);
+const seen = await http(url);
+assert(seen.text.includes('\ufffdC') && !seen.text.includes('\u202e'));
+const [a, b] = await Promise.all([click(url, 'once'), click(url, 'once')]);
+assert(/Hotovo/.test(a.text) && /Hotovo/.test(b.text) && sent.length === 4);
+const done = await pending;
+assert(done[0] && /^DONE/.test(done[1]) && !done[1].includes('abc123') && !done[1].includes('127.0.0.1'));
+assert.match((await checkChange({ id }))[1], /^DONE/);
+assert.match((await checkChange({}))[1], new RegExp(`^${id}`));
+await assert.rejects(http(url)); // the page is gone
+parts.openBrowser = async () => { throw new Error('no browser (this message belongs to the test)'); };
+assert.match((await change())[1], /could not be opened/);
+const texts = JSON.parse(readFileSync(new URL('../shared/page-texts.json', import.meta.url), 'utf8'));
+const keys = (o) => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v).map((x) => `${k}.${x}`) : [k]));
+for (const l of Object.keys(texts)) assert.deepEqual(keys(texts[l]), keys(texts.en), `page-texts.json: ${l}`);
+
 // ---------- the server process ----------
+for (const k of Object.keys(process.env)) if (/^TAPHOME_(ALLOW|EXT|HOST|USER|PASS|DATA)/.test(k)) delete process.env[k];
+process.env.TAPHOME_ALLOW_CHANGES = '0';
 const p = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'inherit'] });
 const waiting = new Map();
 let nextId = 1, lastError = null;
@@ -56,14 +160,16 @@ p.stdin.write('not json\n');
 assert.deepEqual((await rpc('ping')).result, {});
 assert.equal(lastError.code, -32700);
 const { tools } = (await rpc('tools/list')).result;
-assert.deepEqual(tools.map((t) => t.name), ['find', 'explain_device', 'get_rule', 'history', 'read_docs']);
+assert.deepEqual(tools.map((t) => t.name), ['find', 'explain_device', 'get_rule', 'history', 'read_docs']); // changes are off
+assert.match(init.result.instructions, /only reads/);
+assert.equal((await rpc('tools/call', { name: 'control_devices', arguments: {} })).error.code, -32602);
 assert(tools.every((t) => t.annotations.readOnlyHint && t.inputSchema.additionalProperties === false));
 assert.equal((await rpc('resources/list')).error.code, -32601);
 assert.equal((await rpc('tools/call', { name: 'control', arguments: {} })).error.code, -32602);
 assert((await call('find', { queries: ['--rules'] })).isError);
 
-const list = text(await call('read_docs', {}));
-const names = [...list.matchAll(/^([a-z-]+): /gm)].map((m) => m[1]);
+const docs = text(await call('read_docs', {}));
+const names = [...docs.matchAll(/^([a-z-]+): /gm)].map((m) => m[1]);
 assert(names.includes('rule-types') && !names.includes('writing') && !names.includes('protocol'));
 for (const topic of names) assert(!(await call('read_docs', { topic })).isError);
 assert((await call('read_docs', { topic: 'writing' })).isError);
@@ -71,15 +177,20 @@ assert((await call('read_docs', { topic: '../../../../config' })).isError);
 assert.match(text(await call('read_docs', { topic: 'core-engine', section: 'default priorities' })), /PushButton/);
 
 // before the setup the server still starts, and a call says what to do
-async function firstCall(env) {
+async function firstCall(env, method = 'tools/call') {
   const p = spawn(process.execPath, [fileURLToPath(new URL('server.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, ...env } });
-  p.stdin.end(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'find', arguments: { queries: ['a'] } } })}\n`);
+  p.stdin.end(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { name: 'find', arguments: { queries: ['a'] } } })}\n`);
   let out = '';
   for await (const c of p.stdout) out += c;
-  return JSON.parse(out).result.content[0].text;
+  const { result } = JSON.parse(out);
+  return result.content ? result.content[0].text : JSON.stringify(result);
 }
 assert.match(await firstCall({ TAPHOME_CONFIG: 'no-such-file.json' }), /node setup\.mjs/);
 assert.match(await firstCall({ TAPHOME_EXTENSION: '1', TAPHOME_HOST: '192.0.2.1', TAPHOME_USERNAME: 'x', TAPHOME_PASSWORD: '' }), /Settings > Extensions/);
+const EXT = { TAPHOME_EXTENSION: '1', TAPHOME_DATA_DIR: DATA };
+assert.match(await firstCall({ ...EXT, TAPHOME_ALLOW_CHANGES: 'true' }, 'tools/list'), /"control_devices".*"propose_rule_change".*"check_change"/);
+for (const off of ['false', '', '${user_config.allow_changes}']) assert.doesNotMatch(await firstCall({ ...EXT, TAPHOME_ALLOW_CHANGES: off }, 'tools/list'), /control_devices/);
+rmSync(DATA, { recursive: true });
 console.log('offline tests: ok');
 
 if (process.argv.includes('--live')) {
