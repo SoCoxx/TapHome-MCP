@@ -324,7 +324,7 @@
   {
     "name": "propose_rule_change",
     "title": "Propose a smart rule change",
-    "description": "Prepare a change of one smart rule. It is checked against the live Core and shown to the user on a page in their browser; it is stored only when they approve it there. action \"update\": rule and edits. \"create\": definition. \"delete\": rule. \"undo\": change_id of a change made here earlier. The reply says whether it was approved, or that it is still waiting.",
+    "description": "Prepare a change of one smart rule. It is checked against the live Core, scripts and formulas included (a syntax error or an unknown variable is refused with its line), and shown to the user on a page in their browser; it is stored only when they approve it there. action \"update\": rule and edits. \"create\": definition. \"delete\": rule. \"undo\": change_id of a change made here earlier. The reply says whether it was approved, or that it is still waiting.",
     "inputSchema": {
       "type": "object",
       "properties": {

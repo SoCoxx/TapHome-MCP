@@ -17,7 +17,7 @@ rmSync(STAGE, { recursive: true, force: true });
 mkdirSync(join(STAGE, 'node', 'probe'), { recursive: true });
 // named one by one, so that config.json, a session or another local file can never get into the package
 for (const f of ['server.mjs', 'tools.mjs', 'core.mjs', 'changes.mjs', 'page.mjs', 'settings.mjs', 'package.json']) cpSync(join(HERE, f), join(STAGE, 'node', f));
-for (const f of ['appdir', 'auth', 'change', 'cloud-history', 'config', 'device', 'find', 'history', 'lib', 'modbus-health', 'problems', 'proto', 'rawws', 'rule', 'schema', 'session', 'why'])
+for (const f of ['appdir', 'auth', 'change', 'cloud-history', 'config', 'device', 'find', 'history', 'lib', 'modbus-health', 'problems', 'proto', 'rawws', 'rule', 'schema', 'script-parser', 'session', 'why'])
   cpSync(join(HERE, 'probe', `${f}.mjs`), join(STAGE, 'node', 'probe', `${f}.mjs`));
 cpSync(join(REPO, 'shared'), join(STAGE, 'shared'), { recursive: true });
 for (const f of ['LICENSE', 'README.md']) cpSync(join(REPO, f), join(STAGE, f));

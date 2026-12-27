@@ -48,12 +48,12 @@ Changes are off after the installation. Turn them on in Claude Desktop with *All
 
 Claude can then **control devices** (switches, dimmers, blinds, target temperatures, variables, buttons) and **create, change, delete and restore smart rules**. It can't change anything else, such as devices, zones, interfaces, users, access cards or the network, and it can't arm the alarm.
 
-1. The server checks the change against your Core. For a rule that means: does the definition fit the Core's format, and do its devices exist?
+1. The server checks the change against your Core. For a rule that means: does the definition fit the Core's format, do its devices exist, and can the Core read its script or formula?
 2. A page opens in your browser with what would change: the device with its value now and after, or the rule with the changed lines marked.
 3. Only when you approve there, the server carries it out. Claude learns the result, but it gets neither the address of the page nor a tool that approves.
 
 - **Always allow:** for a device you can choose *Always allow this device*; Claude then controls it without asking. Don't use this for gates, doors, locks or dangerous appliances. To take it back, delete the device's line in `allowed-devices.json`, or the whole file (see [below](#privacy-and-safety) for the folder).
-- **Broken scripts:** the Core also stores a script that it can't read. The server looks for that error right after storing and puts the previous state back.
+- **Broken scripts:** the Core also stores a script that it can't read. The server therefore checks the script before it asks you, and Claude gets the line and the reason. If the Core still reports such an error right after storing, the server puts the previous state back.
 - **Undo:** ask Claude to take a rule change back, also days later. A deleted rule comes back as a new one, so its priority and user permissions can differ.
 - **Meanwhile changed:** if somebody changes the rule in the app while the page is open, the server refuses the outdated change.
 - **Untested Core version:** the server then only reads.
@@ -105,7 +105,7 @@ The parts that don't depend on a programming language are kept apart from the co
 | `shared/instructions*.md` | the instructions the server gives the model when it connects, with one part for reading only and one for changes |
 | `shared/page-texts.json` | the texts of the approval page, in English and Slovak |
 | `shared/docs/` | the reference notes behind `read_docs` |
-| `shared/schema/` | the protocol of the Core: message classes, field numbers, enums |
+| `shared/schema/` | the protocol of the Core: message classes, field numbers, enums; the functions and types of its script language |
 | `node/` | the server in Node.js, the only implementation so far: `server.mjs` speaks MCP, `tools.mjs` runs the tools, `changes.mjs` and `page.mjs` handle approvals, `probe/` is the client for the Core |
 | `desktop/` | manifest and icon of the Claude Desktop extension |
 
@@ -115,4 +115,4 @@ The parts that don't depend on a programming language are kept apart from the co
 
 ## License
 
-[MIT](LICENSE) for the code and texts written for this repository. **Exception:** it does not cover `shared/schema/taphome-schema.json`, which was extracted from the TapHome app (see [NOTICE.md](shared/schema/NOTICE.md)), nor anything else that belongs to TapHome.
+[MIT](LICENSE) for the code and texts written for this repository. **Exception:** it does not cover `shared/schema/taphome-schema.json` and `shared/schema/script-language.json`, which were extracted from the TapHome app (see [NOTICE.md](shared/schema/NOTICE.md)), nor anything else that belongs to TapHome.

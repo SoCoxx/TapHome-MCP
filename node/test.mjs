@@ -18,7 +18,8 @@ const DATA = process.env.TAPHOME_DATA_DIR;
 const { redact } = await import('./core.mjs');
 const { checkArgs, sections, TOOLS } = await import('./tools.mjs');
 const { checkChange, controlDevices, parts, proposeRuleChange } = await import('./changes.mjs');
-const { applyEdits, diff } = await import('./probe/change.mjs');
+const { applyEdits, checkScripts, diff } = await import('./probe/change.mjs');
+const { checkScript } = await import('./probe/script-parser.mjs');
 
 // ---------- masking ----------
 const hidden = (text, secret, secrets) => { const r = redact(text, secrets); assert(!r.includes(secret), `not masked: ${r}`); };
@@ -75,6 +76,24 @@ for (const e of [{ op: 'set', path: '/Id', value: 1 }, { op: 'set', path: '/Prio
   { op: 'set', path: '/__proto__/x', value: 1 }, { op: 'set', path: '/TriggerParameters/OnActions/9', value: 1 }, { op: 'replace_text', path: '/TriggerParameters/Script', old_text: ':=', new_text: '' }, { op: 'set', path: '/Name' }])
   assert.throws(() => applyEdits(rule, [e]), undefined, JSON.stringify(e));
 assert.deepEqual(diff({ a: 1, b: [1, 2] }, { a: 1, b: [1, 3] }), [{ path: '/b/1', from: 2, to: 3 }]);
+
+// ---------- scripts ----------
+for (const [t, line, o] of [ // line: where the error is, 0 = the Core can read it
+  ['VAR a := 1;\r\nIF a > 0 AND x < 2\r\n  x := MAX(a, 2.5);\r\nELSE\r\n  x := -a;\r\nEND\r\nRETURN(x);', 0, { vars: ['x'] }],
+  ['VAR t := NOW();\nWHILE t.SECOND < 5\n  t := NOW();\nLOOP\n# done', 0], ['VAR c := {1, 0x1F, 0b10};\nMODBUSR(H, 100, Int16) / 10;', 0],
+  ['a := 1;', 1], ['VAR a := 1;\nb;', 2], ['b;', 0, { assume: true }], ['NOW().SECOND;', 1], ['MAX(1;', 1], ['FOO(1);', 1], ['"abc', 1], ['1 +;', 1], ['VAR a := 1\nVAR b := 2;', 2],
+  ['IF 1 = 1\n  2;', 2], ['WHILE 1 = 1\n  IF 2 = 2\n    3;\n  END;\nLOOP', 4], // the Core would read that one forever
+  ['CRC16("a");', 1], ['CRC16("a");', 0, { protocol: 95 }], ['SLEEP(5);', 0], ['SLEEP(5);', 1, { sleep: false }], ['ADDERROR("a");', 1, { customErrors: false }],
+  ['Te := 1;', 1, { constants: ['Te'] }], ['Te + 1;', 0, { deviceVars: ['Te'] }],
+]) { const r = checkScript(t, { protocol: 89, ...o }); assert.equal(r.ok ? 0 : r.line, line, `${JSON.stringify(t)}: ${JSON.stringify(r)}`); }
+const script = (Script, vars = ['Te', 'Sw']) => ({ TriggerParameters: { $type: 'ScriptSmartRuleParametersV11', Script, ReadWriteVariables: vars.map((Abbreviation) => ({ Abbreviation })) } });
+checkScripts(89, script('Sw := Te > 20;'));
+assert.throws(() => checkScripts(89, script('Sw := 1;\r\nSw := Te >;')), /Script: line 2 \("Sw := Te >;"\): Missing value/);
+assert.throws(() => checkScripts(89, script('Sw := Te > 20;', ['Sw']), script('Sw := Te > 20;')), /'Te'/); // a variable was removed
+checkScripts(89, script('Sw := Te >'), script('Sw := Te > ;')); // it couldn't be read before either
+const formula = (EvaluationFormula, InputVariables = [{ Abbreviation: 'Te' }]) => ({ LimitingConditionParameters: { EvaluationFormula, InputVariables } });
+checkScripts(89, formula('Te < 5;'));
+assert.throws(() => checkScripts(89, formula('Hu < 5;')), /the condition's formula.*'Hu'/);
 
 // ---------- approval, with a pretended Core and browser ----------
 const sent = [];

@@ -13,11 +13,11 @@ const from = resolve(args.find((a) => a !== '--check') ?? join(REPO, '..', 'TapH
 const REFS = '.claude/skills/th/references';
 if (!existsSync(join(from, REFS))) { console.error(`no TapHome-Core-WS clone at ${from}`); process.exit(2); }
 
-const PROBE = ['appdir', 'auth', 'change', 'cloud-history', 'config', 'device', 'find', 'history', 'lib', 'modbus-health', 'problems', 'proto', 'rawws', 'rule', 'schema', 'session', 'version', 'why'];
+const PROBE = ['appdir', 'auth', 'change', 'cloud-history', 'config', 'device', 'find', 'history', 'lib', 'modbus-health', 'problems', 'proto', 'rawws', 'rule', 'schema', 'script-parser', 'session', 'version', 'why'];
 const NOT_DOCS = ['protocol.md', 'writing.md']; // about requests of the command-line tools, which are not available here
 const files = [
   ...PROBE.map((f) => [`probe/${f}.mjs`, `node/probe/${f}.mjs`]),
-  ...['taphome-schema.json', 'tested.json', 'NOTICE.md'].map((f) => [`schema/${f}`, `shared/schema/${f}`]),
+  ...['taphome-schema.json', 'script-language.json', 'tested.json', 'NOTICE.md'].map((f) => [`schema/${f}`, `shared/schema/${f}`]),
   ...readdirSync(join(from, REFS)).filter((f) => f.endsWith('.md') && !NOT_DOCS.includes(f)).map((f) => [`${REFS}/${f}`, `shared/docs/${f}`]),
 ];
 const text = (f) => (existsSync(f) ? readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : null);
