@@ -18,7 +18,6 @@ Example questions:
 ## What you need
 
 - **A TapHome Core in your network** and a **local Core user with admin rights**, that is, a user created in the TapHome app who doesn't sign in with a TapHome cloud account.
-- **The TapHome Windows app** from the Microsoft Store on the same computer. The server reads a constant from it that the login needs (see [below](#macos-and-linux) for other systems).
 
 ## Setup in Claude Desktop
 
@@ -42,10 +41,6 @@ Without git, use *Code → Download ZIP* on GitHub.
 The setup asks for the Core's IP address, the user name and the password and whether to allow changes, checks the login once, and offers to add the server to Claude Code. Then start a new conversation and ask.
 
 Run `node setup.mjs` there again to change an answer. `node test.mjs --live` calls every tool on your Core and prints only sizes.
-
-### macOS and Linux
-
-Copy `TapHome.Core.Lib.Common.dll` from a Windows installation of the TapHome app (folder `TapHome.Client.Desktop.Avalonia` of the package) to your computer. In Claude Desktop, choose the file in the extension's settings; for Claude Code, run `node setup.mjs <path to the dll>`. This has not been tried yet.
 
 ## Changes
 

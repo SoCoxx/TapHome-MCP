@@ -1,7 +1,7 @@
 // Where the server gets the Core's address and the login from:
 //   - config.json in this folder (or the file in $TAPHOME_CONFIG), written by setup.mjs
 //   - as a Claude Desktop extension: the environment variables TAPHOME_HOST, TAPHOME_USERNAME and TAPHOME_PASSWORD, which
-//     Claude Desktop fills in from the extension's settings. The password is never written to disk; the rest, the salt
+//     Claude Desktop fills in from the extension's settings. The password is never written to disk; the rest
 //     and the stored session are kept in a folder of the user, because an update replaces the extension's own folder.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -22,7 +22,6 @@ export const ALLOW_CHANGES = () => {
   const v = env('TAPHOME_ALLOW_CHANGES');
   return v !== undefined ? /^(1|true)$/i.test(v) : !EXTENSION && read()?.allowChanges === true;
 };
-export const APP_DLL = env('TAPHOME_APP_DLL');
 
 // what is wrong with the form of the Core's address, or null
 export function hostProblem(host) {
@@ -50,7 +49,7 @@ export function loadSettings() {
   const wrong = hostProblem(host);
   if (wrong) return { problem: `The address of the Core is wrong: ${wrong} The user has to correct it in ${WHERE}, then start a new conversation.` };
   let c = read();
-  if (c?.host !== host || c?.username !== username) { // the salt is the same for every Core and user
+  if (c?.host !== host || c?.username !== username) { // the salt, if auth.mjs had to save one, is the same for every Core and user
     c = { host, username, passwordSalt: c?.passwordSalt ?? '' };
     mkdirSync(DATA, { recursive: true });
     writeFileSync(FILE, `${JSON.stringify(c, null, 2)}\n`, { mode: 0o600 });

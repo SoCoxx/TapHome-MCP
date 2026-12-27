@@ -2,7 +2,7 @@
 // Run it again to change something. The answers are stored only in config.json in this folder.
 //
 // Usage: node setup.mjs [path to TapHome.Core.Lib.Common.dll]
-//          The path is needed only where the TapHome Windows app isn't installed (see the README).
+//          The path is needed only if TapHome ever changes the constant in the login (see probe/auth.mjs).
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';

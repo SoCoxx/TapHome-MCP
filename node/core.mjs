@@ -2,7 +2,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
-import { APP_DLL, WHERE, loadSettings, probeEnv } from './settings.mjs';
+import { WHERE, loadSettings, probeEnv } from './settings.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TIMEOUT = 60000; // ms per tool run
@@ -66,12 +66,13 @@ async function run(tool, args, options) {
     if (/E(TIMEDOUT|HOSTUNREACH|NETUNREACH|CONNREFUSED|NOTFOUND)/.test(text)) return failed(`The Core does not answer at ${settings.host}. The address is set in ${WHERE}. This computer has to be in the same network as the Core. (${text})`);
     return failed(text);
   };
-  if (!settings.passwordSalt) { // the first call: read the salt from the TapHome app and check the login
-    const r = await runTool('auth', APP_DLL ? [APP_DLL] : []);
-    if (!r.ok && /TapHome app not found|^no TapHome\.Core/.test(r.text)) return failed(`The TapHome Windows app was not found on this computer. The server reads a constant from it that the login needs. The user has to install "TapHome" from the Microsoft Store, or give the path of a copied TapHome.Core.Lib.Common.dll in ${WHERE}.`);
-    if (!r.ok) return answer(r);
+  let r = await runTool(tool, args, options);
+  if (!r.ok && /LoginResult=2\b/.test(r.text)) { // a wrong password, or TapHome changed the salt: auth looks for a new one in the app
+    const a = await runTool('auth', []);
+    if (!a.ok) return answer(a);
+    r = await runTool(tool, args, options); // nothing was done yet, the login comes first
   }
-  return answer(await runTool(tool, args, options));
+  return answer(r);
 }
 // -> { ok, text, note }: text is the tool's output, not masked yet, or the error (masked)
 // One at a time: the tools share the stored session file, and the Core should not get a burst of sessions.
