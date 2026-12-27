@@ -131,7 +131,8 @@ assert.throws(() => valueRequest(NEW, newDimmer, 'VariableState', 1), /no Variab
 const { logLines, makeIndex } = await import('./probe/lib.mjs');
 const variable = (DeviceId) => ({ DeviceId, ValueTypeId: 48, Abbreviation: `V${DeviceId}` });
 const model = (Id, Name, input, output) => Buffer.from(enc.message({ Id, Name, TriggerTypeId: 45, IsEnabled: true, TriggerParameters: { $type: 'ScriptSmartRuleParameters', ReadOnlyVariables: [variable(input)], ReadWriteVariables: [variable(output)], Script: '' } }, 'TriggerModel')).toString('base64');
-const home = makeIndex({ Devices: [[5, 'Button'], [6, 'Other button'], [7, 'Light'], [8, 'Lamp']].map(([ID, Name]) => ({ ID, Name, Model: 'x' })), Ccus: [], SmartRules: [model(1, 'Press', 5, 7), model(2, 'Elsewhere', 5, 8)], DeviceAffectingObjects: [[1, 7], [2, 8]].map(([AffectingObjectId, DeviceId]) => ({ AffectingObjectId, DeviceId, AffectingObjectTypeId: 1 })) });
+const LONG = 'A long name, of which only the very end tells it from another rule';
+const home = makeIndex({ Devices: [[5, 'Button'], [6, 'Other button'], [7, 'Light'], [8, 'Lamp']].map(([ID, Name]) => ({ ID, Name, Model: 'x' })), Ccus: [], SmartRules: [model(1, 'Press', 5, 7), model(2, 'Elsewhere', 5, 8), model(3, LONG, 5, 7)], DeviceAffectingObjects: [[1, 7], [2, 8], [3, 7]].map(([AffectingObjectId, DeviceId]) => ({ AffectingObjectId, DeviceId, AffectingObjectTypeId: 1 })) });
 const by = (id, SourceDeviceId) => ({ SourceDeviceId, AffectingObjectId: { AffectingObjectId: id, AffectingObjectType: 'SmartRule' } });
 const entry = (DataTypeProtobuf, HandlingStatus, Key = 48) => ({ $type: 'ValueChangedDeviceLogEntry', TapHomeTime: 1, Values: [{ Key, Value: { DataTypeProtobuf } }], HandlingStatus });
 const lines = (...e) => logLines(e, home, 7);
@@ -145,6 +146,8 @@ assert.match(lines(entry(23, by(1, 6)), entry(18, by(1, 6), 10))[1], /rule 1 "Pr
 assert.match(lines(entry(23, by(4294967295, 1)))[0], /rule -1 \(deleted\), from device 1 \(the clock\)$/);
 assert.match(lines(entry(23, { SourceDeviceId: 7, AffectingObjectId: {} }))[0], /\[DontCare\]$/);      // by the device itself
 assert.match(lines({ $type: 'ValueChangedDeviceLogEntryV1', TapHomeTime: 1, Values: [{ Key: 'SwitchState', Value: 1 }], HandlingStatus: { LastTriggerId: 1, FirstDeviceId: 5 } })[0], /rule 1 "Press", from device 5 "Button"$/);
+
+assert(lines(entry(23, by(3, 5)))[0].includes(`rule 3 "${LONG}", from`)); // the whole name
 
 // ---------- approval, with a pretended Core and browser ----------
 const sent = [];
