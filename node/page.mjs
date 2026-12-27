@@ -20,8 +20,11 @@ td.code{font:14px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap}detai
 button{font:inherit;padding:10px 20px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}button.main{background:var(--main);border-color:var(--main);color:#fff}button:focus-visible{outline:3px solid var(--main);outline-offset:2px}`;
 const html = (lang, title, body) => `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${h(title)}</title><style>${CSS}</style></head><body><main>${body}</main></body></html>`;
 
+// Core 2026.1 has longer names for the same: HueBrightnessSwitchState is the switch of a light
+const plainType = (type) => (type === 'MultiValueSwitchState' ? type : type.replace(/^\w+SwitchState$/, 'SwitchState').replace(/^RealTemperatureSetPoint$/, 'TemperatureSetPoint'));
 // what a value means to the user: 1 -> on, 0.3 -> 30 %
-function meaning(t, type, v, label) {
+function meaning(t, fullType, v, label) {
+  const type = plainType(fullType);
   if (type === 'SwitchState') return Number(v) ? t.on : t.off;
   if (type === 'ButtonPressed') return t.press[v] ?? v;
   if (/Level|Slope|AnalogOutput|Brightness/.test(type) && Number.isFinite(Number(v))) return `${+(Number(v) * 100).toFixed(1)} %`;
@@ -47,7 +50,7 @@ const show = (t, v) => (v === undefined ? `<span class="dim">${h(t.nothing)}</sp
 function details(plan, t) {
   if (plan.kind === 'control')
     return `<table><tr><th>${h(t.device)}</th><th>${h(t.what)}</th><th>${h(t.now)}</th><th>${h(t.after)}</th></tr>${plan.actions.map(({ target: d, value: v }) =>
-      `<tr><td><span class="name">${h(d.name)}</span>${d.where ? `<br><span class="dim">${h(d.where)}</span>` : ''}</td><td>${h(t.types[v.type] ?? v.type)}</td><td>${v.type === 'ButtonPressed' ? '' : h(meaning(t, v.type, v.now))}</td><td><b>${h(meaning(t, v.type, v.to, v.label))}</b></td></tr>`).join('')}</table>`;
+      `<tr><td><span class="name">${h(d.name)}</span>${d.where ? `<br><span class="dim">${h(d.where)}</span>` : ''}</td><td>${h(t.types[plainType(v.type)] ?? v.type)}</td><td>${v.type === 'ButtonPressed' ? '' : h(meaning(t, v.type, v.now))}</td><td><b>${h(meaning(t, v.type, v.to, v.label))}</b></td></tr>`).join('')}</table>`;
   const diff = lineDiff(lines(plan.before), lines(plan.after)).map(([c, sign, l]) => `<span class="${c}">${sign}${h(l)}</span>`).join('');
   const fields = plan.fields.length ? `<table><tr><th>${h(t.field)}</th>${plan.kind === 'update_rule' ? `<th>${h(t.now)}</th>` : ''}<th>${h(t.after)}</th></tr>${plan.fields.map((f) =>
     `<tr><td class="code">${h(f.path)}</td>${plan.kind === 'update_rule' ? `<td class="code">${show(t, f.from)}</td>` : ''}<td class="code">${show(t, f.to)}</td></tr>`).join('')}</table>` : '';

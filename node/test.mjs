@@ -18,6 +18,7 @@ const DATA = process.env.TAPHOME_DATA_DIR;
 const { redact } = await import('./core.mjs');
 const { checkArgs, sections, TOOLS } = await import('./tools.mjs');
 const { checkChange, controlDevices, parts, proposeRuleChange } = await import('./changes.mjs');
+const { decisionPage } = await import('./page.mjs');
 const { applyEdits, checkScripts, diff } = await import('./probe/change.mjs');
 const { checkScript } = await import('./probe/script-parser.mjs');
 
@@ -91,9 +92,26 @@ checkScripts(89, script('Sw := Te > 20;'));
 assert.throws(() => checkScripts(89, script('Sw := 1;\r\nSw := Te >;')), /Script: line 2 \("Sw := Te >;"\): Missing value/);
 assert.throws(() => checkScripts(89, script('Sw := Te > 20;', ['Sw']), script('Sw := Te > 20;')), /'Te'/); // a variable was removed
 checkScripts(89, script('Sw := Te >'), script('Sw := Te > ;')); // it couldn't be read before either
+const script26 = (Script) => ({ TriggerParameters: { $type: 'ScriptSmartRuleParameters', Script, ReadWriteVariables: [{ Abbreviation: 'Te' }, { Abbreviation: 'Sw' }] } });
+checkScripts(104, script26('Sw := Te > 20;'));
+for (const v of ['Tx', 'TriggerVariable', 'LastState']) assert.throws(() => checkScripts(104, script26(`Sw := ${v} > 20;`)), new RegExp(`'${v}'`));
 const formula = (EvaluationFormula, InputVariables = [{ Abbreviation: 'Te' }]) => ({ LimitingConditionParameters: { EvaluationFormula, InputVariables } });
 checkScripts(89, formula('Te < 5;'));
 assert.throws(() => checkScripts(89, formula('Hu < 5;')), /the condition's formula.*'Hu'/);
+
+// ---------- requests for both kinds of Core ----------
+const { valueRequest, commandRequest } = await import('./probe/action.mjs');
+const { dec, enc } = await import('./probe/lib.mjs');
+const wire = (r) => dec.message(enc.message({ ...r, RequestsId: 2 }, 'MessageBase'), 'MessageBase');
+const dimmer = (...types) => ({ ID: 7, Name: 'x', CurrentValues: Object.fromEntries(types.map((t) => [t, { Value: 0 }])) });
+const old = wire(valueRequest({}, dimmer('AnalogOutputValue', 'SwitchState'), 'SwitchState', 1));
+assert.deepEqual([old.$type, old.Action, old.ProtoParameters[0].GenericValue], ['MessageDeviceAction', 'switch', true]);
+const NEW = { DeviceAffectingObjects: [] }, newDimmer = dimmer('AnalogOutputValue', 'AnalogOutputValueSwitchState');
+const asked = (r) => { const m = wire(r); assert.equal(m.$type, 'MessageExecuteActions'); const a = m.Actions[0].DeviceActionParameters; assert.deepEqual([a.OutputDeviceId, a.ActionOperationMode], [7, 'Manual']); return a.ValueTypeValueRequests[0]; };
+assert.deepEqual(asked(valueRequest(NEW, newDimmer, 'SwitchState', 0)), { ActionType: 'Off', ValueTypeId: 8234 });
+assert.deepEqual(JSON.parse(JSON.stringify(asked(valueRequest(NEW, newDimmer, 'AnalogOutputValue', 0.5)))), { ActionType: 'SetValue', ValueTypeId: 42, Parameters: { Parameters: { Value: { DoubleAsFloatValue: 0.5 } } } });
+assert.equal(asked(commandRequest(newDimmer, 'Toggle')).ActionType, 'Toggle');
+assert.throws(() => valueRequest(NEW, newDimmer, 'VariableState', 1), /no VariableState/);
 
 // ---------- approval, with a pretended Core and browser ----------
 const sent = [];
@@ -162,6 +180,14 @@ assert.match((await change())[1], /could not be opened/);
 const texts = JSON.parse(readFileSync(new URL('../shared/page-texts.json', import.meta.url), 'utf8'));
 const keys = (o) => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v).map((x) => `${k}.${x}`) : [k]));
 for (const l of Object.keys(texts)) assert.deepEqual(keys(texts[l]), keys(texts.en), `page-texts.json: ${l}`);
+// the longer value names of Core 2026.1 in plain words
+for (const [type, now, to, shown] of [['HueBrightnessSwitchState', 0, 1, ['Switch', 'off', 'on']], ['AnalogOutputValueSwitchState', 1, 0, ['Switch', 'on', 'off']],
+  ['MultiValueSwitchStateSwitchState', 0, 1, ['Switch', 'off', 'on']], ['RealTemperatureSetPoint', 21, 22.5, ['Target temperature', '21 °C', '22.5 °C']],
+  ['HueBrightness', 0.2, 0.55, ['Brightness', '20 %', '55 %']], ['MultiValueSwitchState', 0, 2, ['State', '0', '2']]]) {
+  const page = decisionPage({ plan: { kind: 'control', warnings: [], actions: [{ target: { id: '1', name: 'x', where: '' }, value: { type, now, to } }] }, reason: 'x' }, 'en');
+  const cells = [...page.matchAll(/<td>(.*?)<\/td>/g)].slice(1).map((m) => m[1].replace(/<[^>]*>/g, ''));
+  assert.deepEqual(cells.map((c) => c.toLowerCase()), shown.map((c) => c.toLowerCase()), type);
+}
 
 // ---------- the server process ----------
 for (const k of Object.keys(process.env)) if (/^TAPHOME_(ALLOW|EXT|HOST|USER|PASS|DATA)/.test(k)) delete process.env[k];

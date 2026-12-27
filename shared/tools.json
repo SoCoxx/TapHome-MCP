@@ -288,9 +288,13 @@
                   "VariableState",
                   "ButtonPressed",
                   "HueBrightness",
-                  "CorrelatedColorTemperature"
+                  "CorrelatedColorTemperature",
+                  "AnalogOutputValueSwitchState",
+                  "HueBrightnessSwitchState",
+                  "MultiValueSwitchStateSwitchState",
+                  "RealTemperatureSetPoint"
                 ],
-                "description": "Which value to set. Needed only for a device with several, such as a dimmer (SwitchState or AnalogOutputValue)."
+                "description": "Which value to set. Needed only for a device with several, such as a dimmer (SwitchState or AnalogOutputValue). SwitchState and TemperatureSetPoint fit every Core, also when find shows a longer name such as HueBrightnessSwitchState."
               }
             },
             "required": [

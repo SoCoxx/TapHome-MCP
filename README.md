@@ -93,6 +93,7 @@ The server contains no AI and needs no API key. The model runs in the Claude cli
 - Claude Desktop can show small boxes with *FSI*, *LRI* or *PDI* around the values when it asks to save the settings (seen in 20.3155 on Windows). They come from Claude Desktop and aren't part of the saved values.
 - A device's log holds about its last 40 entries. The Core keeps raw values about 5 hours, hourly averages about 8 days, and daily and monthly averages 1 year.
 - After a Core update, replies can carry an `UNTESTED Core` warning until this repository is updated. `node probe/version.mjs` in the `node` folder shows whether the client still fits your Core.
+- Tested with Core 2026.1 and 2025.2 (`shared/schema/tested.json` holds the exact versions). With another version the server only reads.
 - Tested with Claude Desktop and Claude Code on Windows. macOS, Linux and other MCP clients have not been tried.
 
 ## Development
