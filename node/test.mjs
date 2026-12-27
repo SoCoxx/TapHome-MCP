@@ -99,6 +99,20 @@ const formula = (EvaluationFormula, InputVariables = [{ Abbreviation: 'Te' }]) =
 checkScripts(89, formula('Te < 5;'));
 assert.throws(() => checkScripts(89, formula('Hu < 5;')), /the condition's formula.*'Hu'/);
 
+// a rule with an empty list of variables: only a warning, the Core stores it and reports an error
+const { missingVariables } = await import('./probe/change.mjs');
+const gaps = ($type, p) => missingVariables({ TriggerParameters: { $type, ...p } }).join(' ');
+const v = [{ DeviceId: 1, Abbreviation: 'V' }];
+assert.equal(gaps('ScriptSmartRuleParameters', { ReadOnlyVariables: v, ReadWriteVariables: v }), '');
+assert.equal(gaps('ScriptSmartRuleParameters', { ReadOnlyVariables: v }), 'nothing_written');
+assert.equal(gaps('ScriptSmartRuleParameters', { EvaluationMode: 'OnUniversalTrigger' }), '');
+assert.equal(gaps('ScriptSmartRuleParametersV11', { ReadWriteVariables: v }), 'nothing_read');
+assert.equal(gaps('ScriptSmartRuleParametersV11', { PushButtonId: 4 }), '');
+assert.equal(gaps('FormulaSmartRuleParametersV11', { InputVariables: v, OutputVariable: v[0] }), '');
+assert.equal(gaps('FormulaSmartRuleParametersV13', {}), 'nothing_read nothing_written');
+assert.equal(gaps('EquationSmartRuleParameters', {}), 'nothing_read');
+assert.equal(gaps('DelaySmartRuleParameters', {}), '');
+
 // ---------- requests for both kinds of Core ----------
 const { valueRequest, commandRequest } = await import('./probe/action.mjs');
 const { dec, enc } = await import('./probe/lib.mjs');
@@ -180,6 +194,9 @@ assert.match((await change())[1], /could not be opened/);
 const texts = JSON.parse(readFileSync(new URL('../shared/page-texts.json', import.meta.url), 'utf8'));
 const keys = (o) => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v).map((x) => `${k}.${x}`) : [k]));
 for (const l of Object.keys(texts)) assert.deepEqual(keys(texts[l]), keys(texts.en), `page-texts.json: ${l}`);
+// every warning of a plan has its text on the page
+for (const w of new Set([...readFileSync(new URL('probe/change.mjs', import.meta.url), 'utf8').matchAll(/'((?:nothing|new|no|changed|evaluated)_[a-z]+)'/g)].map((m) => m[1])))
+  for (const l of Object.keys(texts)) assert(texts[l].warnings[w], `page-texts.json: ${l}, ${w}`);
 // the longer value names of Core 2026.1 in plain words
 for (const [type, now, to, shown] of [['HueBrightnessSwitchState', 0, 1, ['Switch', 'off', 'on']], ['AnalogOutputValueSwitchState', 1, 0, ['Switch', 'on', 'off']],
   ['MultiValueSwitchStateSwitchState', 0, 1, ['Switch', 'off', 'on']], ['RealTemperatureSetPoint', 21, 22.5, ['Target temperature', '21 °C', '22.5 °C']],

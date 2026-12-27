@@ -114,6 +114,8 @@ export const parts = { probe, openBrowser }; // the tests put their own in
 const NOTES = {
   evaluated_now: 'The Core may run the rule once as soon as it is stored.',
   no_example: 'The house has no other rule of this type to compare the definition with.',
+  nothing_read: 'The rule reads no device value, so the Core will show the error MissingVariable on it.',
+  nothing_written: 'The rule lists no device value that it writes, so the Core will show the error MissingVariable on it.',
   new_id: 'The rule comes back as a new one: priorities and user permissions can differ from the deleted rule.',
   changed_since: 'The rule was changed again after that change; undoing also discards the later one.',
 };

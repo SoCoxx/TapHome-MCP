@@ -13,6 +13,8 @@
     "warnings": {
       "evaluated_now": "The Core may run the rule once as soon as it is stored, so a device it controls can change right away.",
       "no_example": "Your home has no other rule of this type to compare this one with. Check it in the TapHome app afterwards.",
+      "nothing_read": "The rule reads no value of any device. TapHome will show the error “missing variable” on it.",
+      "nothing_written": "The rule doesn't say which device it sets. TapHome will show the error “missing variable” on it.",
       "new_id": "The rule comes back as a new one: its priority and user permissions can differ from the deleted rule.",
       "changed_since": "The rule was changed again after the change that is being undone. The later change is lost too."
     },
@@ -33,6 +35,8 @@
     "warnings": {
       "evaluated_now": "Core môže pravidlo hneď po uložení raz vykonať, takže zariadenie, ktoré ovláda, sa môže okamžite zmeniť.",
       "no_example": "V dome nie je iné pravidlo tohto typu, s ktorým by sa dalo porovnať. Skontrolujte ho potom v aplikácii TapHome.",
+      "nothing_read": "Pravidlo nečíta hodnotu žiadneho zariadenia. TapHome pri ňom bude hlásiť chybu, že chýba premenná.",
+      "nothing_written": "Pravidlo neurčuje, ktoré zariadenie nastavuje. TapHome pri ňom bude hlásiť chybu, že chýba premenná.",
       "new_id": "Pravidlo sa vráti ako nové: jeho priorita a oprávnenia používateľov sa môžu líšiť od vymazaného.",
       "changed_since": "Pravidlo sa po zmene, ktorá sa vracia, menilo ešte raz. Stratí sa aj táto neskoršia zmena."
     },
