@@ -50,6 +50,20 @@ for (const same of ['RealTemperature=21 since 12-26 20:11', 'http://192.168.1.60
   writeDayUnit(true);
 }
 
+// ---------- maps whose key is a message: the key must not be lost, on any level ----------
+{
+  const schema = loadSchema(), enc = makeEncoder(schema, { strict: true }), dec = makeDecoder(schema);
+  const avg = JSON.stringify({ StatisticsFunction: 'Avg' }), max = JSON.stringify({ StatisticsFunction: 'Max' });
+  for (const [cls, o] of [
+    ['IftttAggregatedConnection', { Connections: { 5: { [avg]: [11, 12], [max]: [13] } } }],
+    ['BaseSchemeObjectModel', { PropertyDefinitions: { [JSON.stringify({ PropertyTypeId: 1 })]: {}, [JSON.stringify({ PropertyTypeId: 2 })]: {} } }],
+  ]) {
+    const b = enc.message(o, cls), back = dec.message(b, cls);
+    assert.equal(JSON.stringify(back), JSON.stringify(o));
+    assert(enc.message(back, cls).equals(b));
+  }
+}
+
 // ---------- arguments ----------
 const tool = (n) => TOOLS.find((t) => t.name === n);
 for (const [n, a, ok] of [
