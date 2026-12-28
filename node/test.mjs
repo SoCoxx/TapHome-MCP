@@ -21,6 +21,7 @@ const { checkChange, controlDevices, parts, proposeRuleChange } = await import('
 const { decisionPage } = await import('./page.mjs');
 const { applyEdits, checkScripts, diff } = await import('./probe/change.mjs');
 const { checkScript } = await import('./probe/script-parser.mjs');
+const { loadSchema, makeDecoder, makeEncoder, writeDayUnit } = await import('./probe/schema.mjs');
 
 // ---------- masking ----------
 const hidden = (text, secret, secrets) => { const r = redact(text, secrets); assert(!r.includes(secret), `not masked: ${r}`); };
@@ -36,6 +37,18 @@ assert.equal(redact(JSON.stringify('# token=abc123\r\nVa > 5;')), JSON.stringify
 hidden('the text has MyLongPass inside', 'MyLongPass', ['MyLongPass']);
 for (const same of ['RealTemperature=21 since 12-26 20:11', 'http://192.168.1.60:8080/x', 'IF Te + 2 < Se THEN 1 ELSE 0 END'])
   assert.equal(redact(same, ['1', '', undefined]), same);
+
+// ---------- times of whole days: Core 2026.1 needs the unit, 2025.2 leaves it out ----------
+{
+  const schema = loadSchema(), enc = makeEncoder(schema, { strict: true }), dec = makeDecoder(schema), base = 'SmartRuleParametersBase';
+  for (const [unit, bytes] of [[true, '08021000'], [false, '0802']]) {
+    writeDayUnit(unit);
+    const b = Buffer.from(enc.message({ $type: 'OpenBlindsOnSensorSmartRuleParameters', RolldownDelay: '86400s' }, base));
+    assert(b.toString('hex').endsWith(bytes), `one day: ${b.toString('hex')}`);
+    assert.equal(dec.message(b, base).RolldownDelay, '86400s');
+  }
+  writeDayUnit(true);
+}
 
 // ---------- arguments ----------
 const tool = (n) => TOOLS.find((t) => t.name === n);
