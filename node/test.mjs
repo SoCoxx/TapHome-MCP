@@ -19,7 +19,8 @@ const { redact } = await import('./core.mjs');
 const { checkArgs, sections, TOOLS } = await import('./tools.mjs');
 const { checkChange, controlDevices, parts, proposeRuleChange } = await import('./changes.mjs');
 const { decisionPage } = await import('./page.mjs');
-const { applyEdits, checkScripts, diff } = await import('./probe/change.mjs');
+const { applyEdits, checkScripts, diff, hiddenPath } = await import('./probe/change.mjs');
+const { hideSecrets, makeRuleDescriber } = await import('./probe/lib.mjs');
 const { checkScript } = await import('./probe/script-parser.mjs');
 const { loadSchema, makeDecoder, makeEncoder, writeDayUnit } = await import('./probe/schema.mjs');
 const { readsLosslessly } = await import('./probe/lossless.mjs');
@@ -38,6 +39,17 @@ assert.equal(redact(JSON.stringify('# token=abc123\r\nVa > 5;')), JSON.stringify
 hidden('the text has MyLongPass inside', 'MyLongPass', ['MyLongPass']);
 for (const same of ['RealTemperature=21 since 12-26 20:11', 'http://192.168.1.60:8080/x', 'IF Te + 2 < Se THEN 1 ELSE 0 END'])
   assert.equal(redact(same, ['1', '', undefined]), same);
+
+// ---------- the code of an alarm rule and the PIN hash of a device are not shown, and what stands for them is not stored ----------
+{
+  const rule = { Id: 1, Name: 'x', TriggerParameters: { $type: 'AlarmSmartRuleParameters', PasswordOnArm: true, Password: '4711' } };
+  const text = makeRuleDescriber(String)(rule);
+  assert(!text.includes('4711') && text.includes('PasswordOnArm: true'), text);
+  assert.equal(rule.TriggerParameters.Password, '4711');
+  assert.deepEqual(hideSecrets({ Type: 2, PinHash: 'ab12', PinCodeLength: 4, Password: '' }), { Type: 2, PinHash: '•••', PinCodeLength: 4, Password: '' });
+  assert.equal(hiddenPath(rule), undefined);
+  assert.equal(hiddenPath(hideSecrets(rule)), '/TriggerParameters/Password');
+}
 
 // ---------- times of whole days: Core 2026.1 needs the unit, 2025.2 leaves it out ----------
 {
