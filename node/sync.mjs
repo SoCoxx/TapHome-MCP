@@ -13,7 +13,7 @@ const from = resolve(args.find((a) => a !== '--check') ?? join(REPO, '..', 'TapH
 const REFS = '.claude/skills/th/references';
 if (!existsSync(join(from, REFS))) { console.error(`no TapHome-Core-WS clone at ${from}`); process.exit(2); }
 
-const PROBE = ['action', 'appdir', 'auth', 'change', 'cloud-history', 'config', 'device', 'find', 'history', 'lib', 'light', 'modbus-health', 'problems', 'proto', 'rawws', 'rule', 'schema', 'script-parser', 'session', 'version', 'why'];
+const PROBE = ['action', 'appdir', 'auth', 'change', 'cloud-history', 'config', 'device', 'find', 'history', 'lib', 'light', 'lossless', 'modbus-health', 'problems', 'proto', 'rawws', 'rule', 'schema', 'script-parser', 'session', 'version', 'why'];
 const NOT_DOCS = ['protocol.md', 'writing.md']; // about requests of the command-line tools, which are not available here
 const files = [
   ...PROBE.map((f) => [`probe/${f}.mjs`, `node/probe/${f}.mjs`]),

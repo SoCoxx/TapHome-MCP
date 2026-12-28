@@ -22,6 +22,7 @@ const { decisionPage } = await import('./page.mjs');
 const { applyEdits, checkScripts, diff } = await import('./probe/change.mjs');
 const { checkScript } = await import('./probe/script-parser.mjs');
 const { loadSchema, makeDecoder, makeEncoder, writeDayUnit } = await import('./probe/schema.mjs');
+const { readsLosslessly } = await import('./probe/lossless.mjs');
 
 // ---------- masking ----------
 const hidden = (text, secret, secrets) => { const r = redact(text, secrets); assert(!r.includes(secret), `not masked: ${r}`); };
@@ -62,6 +63,13 @@ for (const same of ['RealTemperature=21 since 12-26 20:11', 'http://192.168.1.60
     assert.equal(JSON.stringify(back), JSON.stringify(o));
     assert(enc.message(back, cls).equals(b));
   }
+}
+
+// ---------- a rule that can't be read completely is not changed ----------
+{
+  const schema = loadSchema(), rule = makeEncoder(schema, { strict: true }).message({ Id: 1, Name: 'Test', TriggerTypeId: 45 }, 'TriggerModel');
+  assert(readsLosslessly(schema, rule));
+  assert(!readsLosslessly(schema, Buffer.concat([rule, Buffer.from([0xfa, 0x3f, 1, 0])]))); // a field the schema doesn't know
 }
 
 // ---------- arguments ----------
