@@ -20,7 +20,7 @@ const { checkArgs, sections, TOOLS } = await import('./tools.mjs');
 const { checkChange, controlDevices, parts, proposeRuleChange } = await import('./changes.mjs');
 const { decisionPage } = await import('./page.mjs');
 const { applyEdits, checkScripts, diff, hiddenPath } = await import('./probe/change.mjs');
-const { hideSecrets, makeRuleDescriber } = await import('./probe/lib.mjs');
+const { hideSecrets, historyNotes, historyPoints, makeRuleDescriber } = await import('./probe/lib.mjs');
 const { checkScript } = await import('./probe/script-parser.mjs');
 const { loadSchema, makeDecoder, makeEncoder, writeDayUnit } = await import('./probe/schema.mjs');
 const { readsLosslessly } = await import('./probe/lossless.mjs');
@@ -75,6 +75,15 @@ for (const same of ['RealTemperature=21 since 12-26 20:11', 'http://192.168.1.60
     assert.equal(JSON.stringify(back), JSON.stringify(o));
     assert(enc.message(back, cls).equals(b));
   }
+}
+
+// ---------- value history: points after a missing value (NaN) are kept, and a gap is reported (more tests: TapHome-Core-WS) ----------
+{
+  // 20, NaN, 20 in 1/10000: NaN is int.MinValue, and the differences wrap around in 32 bits
+  const pts = historyPoints({ HistoryItemsSessions: [{ StartedOn: 0, TimeDifferences: [3, 3], FirstIntValue: 200000, RelativeInt10000Values: [2147283648, -2147283648] }] });
+  assert.deepEqual(pts.map((p) => p[1]), [20, NaN, 20]);
+  assert.match(historyNotes(pts, { live: { value: 20, since: 0 } }).join(), /^3 points, 1 of them without a value/);
+  assert.match(historyNotes(pts.slice(0, 1), { live: { value: 30, since: 0 } }).join(), /^! the last recorded value 20 .* live value 30/);
 }
 
 // ---------- a rule that can't be read completely is not changed ----------
